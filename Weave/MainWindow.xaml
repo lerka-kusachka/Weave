@@ -9,47 +9,28 @@
             <RowDefinition Height="85"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="240"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- 1. ВЕРХНЯЯ ПАНЕЛЬ (HEADER) С НЕЗАВИСИМЫМИ ЭЛЕМЕНТАМИ -->
+        <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
         <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#F7F2EA" BorderThickness="0,0,0,1" BorderBrush="#E6DFD5">
             <Grid Margin="30,0">
-
-                <!-- 1. Логотип weave (привязан к левому краю, можно двигать через Margin="лево,верх,право,низ") -->
-                <TextBlock Text="weave" 
-                           FontSize="28" 
-                           FontFamily="pack://application:,,,/Fonts/#Architects Daughter" 
-                           FontWeight="Bold" 
-                           Foreground="#524334" 
-                           HorizontalAlignment="Left" 
-                           VerticalAlignment="Center"/>
-
-                <!-- 2. Кнопка «Все жанры» (теперь независимая, двигай через Margin="отступ_слева,0,0,0") -->
-                <Border Background="#ECE1D2" CornerRadius="20" Padding="15,8" 
-                        HorizontalAlignment="Left" VerticalAlignment="Top" 
-                        Margin="216,29,0,0" Cursor="Hand" Width="166">
+                <TextBlock Text="weave" FontSize="28" FontFamily="pack://application:,,,/Fonts/#Architects Daughter" FontWeight="Bold" Foreground="#524334" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <Border Background="#ECE1D2" CornerRadius="20" Padding="15,8" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="216,29,0,0" Cursor="Hand" Width="166">
                     <StackPanel Orientation="Horizontal">
                         <Image Source="/Images/sorting-order 1.png" Width="22" Height="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <TextBlock Text="Все жанры" FontSize="14" Foreground="#524334" FontWeight="Medium" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                        <Image Source="/Images/стрелочка.png" Width="16" Height="19" RenderTransformOrigin="0.609,0.981" VerticalAlignment="Center"/>
+                        <Image Source="/Images/стрелочка.png" Width="16" Height="19" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
-
-                <!-- 3. Поиск (независимый элемент, положение задается отступом слева Margin) -->
-                <Border Background="#ECE1D2" CornerRadius="20" Padding="15,8" Width="218" 
-                        HorizontalAlignment="Left" VerticalAlignment="Top" 
-                        Margin="416,29,0,0">
+                <Border Background="#ECE1D2" CornerRadius="20" Padding="15,8" Width="218" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="416,29,0,0">
                     <StackPanel Orientation="Horizontal">
                         <Image Source="/Images/lupa.png" Width="22" Height="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <TextBlock Text="Найти книгу" FontSize="14" Foreground="#524334" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
-
-                <!-- 4. Кнопка «Добавить книгу» (жестко привязана к правому углу) -->
                 <Button HorizontalAlignment="Right" VerticalAlignment="Center" Background="#524334" BorderThickness="0" Cursor="Hand">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
@@ -62,70 +43,81 @@
                         </ControlTemplate>
                     </Button.Template>
                 </Button>
-
             </Grid>
         </Border>
 
-        <!-- 2. БОКОВАЯ ПАНЕЛЬ (MENU) -->
+        <!-- БОКОВАЯ ПАНЕЛЬ -->
         <Border Grid.Row="1" Grid.Column="0" Background="#EFE7DC" BorderThickness="0,0,1,0" BorderBrush="#E6DFD5">
             <Grid>
                 <StackPanel Margin="0,25,0,25">
+
                     <!-- КНОПКА «КНИГИ» -->
-                    <Border Background="#524334" CornerRadius="0,20,20,0" Padding="24,12,12,12" Margin="0,0,16,8" HorizontalAlignment="Stretch">
+                    <Border x:Name="MenuBooks" Background="#524334" CornerRadius="0,20,20,0" Padding="24,12,12,12" Margin="0,0,16,8" HorizontalAlignment="Stretch" Cursor="Hand" MouseLeftButtonUp="MenuBooks_Click">
                         <StackPanel Orientation="Horizontal">
-                            <Image Source="/Images/open-book2.png" Width="22" Height="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Книги" FontSize="15" FontFamily="pack://application:,,,/Fonts/#Moderustic" FontWeight="SemiBold" Foreground="#F7F2EA" VerticalAlignment="Center"/>
+                            <!-- Заменили Image на Rectangle для смены цвета -->
+                            <Rectangle x:Name="IconBooks" Width="22" Height="18" Fill="#F7F2EA" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="/Images/open-book2.png"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                            <TextBlock x:Name="TextBooks" Text="Книги" FontSize="15" FontFamily="pack://application:,,,/Fonts/#Moderustic" FontWeight="SemiBold" Foreground="#F7F2EA" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
                     <!-- КНОПКА «ЗАМЕТКИ И ЦИТАТЫ» -->
-                    <Border Background="Transparent" CornerRadius="8" Padding="24,10,12,10" Margin="0,0,16,20" Cursor="Hand">
+                    <Border x:Name="MenuNotes" Background="Transparent" CornerRadius="0,20,20,0" Padding="24,12,12,12" Margin="0,0,16,20" HorizontalAlignment="Stretch" Cursor="Hand" MouseLeftButtonUp="MenuNotes_Click">
                         <StackPanel Orientation="Horizontal">
-                            <Image Source="/Images/sticky-note 1.png" Width="22" Height="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Заметки и цитаты" FontSize="15" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
+                            <Rectangle x:Name="IconNotes" Width="22" Height="18" Fill="#524334" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="/Images/sticky-note 1.png"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                            <TextBlock x:Name="TextNotes" Text="Заметки и цитаты" FontSize="15" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- ЗАГОЛОВОК «ПОЛКИ» СО СТРЕЛОЧКОЙ -->
-                    <Grid Margin="24,0,24,15">
+                    <!-- ЗАГОЛОВОК «ПОЛКИ» (С КЛИКОМ ДЛЯ СВОРАЧИВАНИЯ) -->
+                    <Grid x:Name="ShelvesHeader" Margin="24,0,24,15" Cursor="Hand" MouseLeftButtonUp="ShelvesHeader_Click">
                         <TextBlock Text="Полки" FontSize="16" FontFamily="pack://application:,,,/Fonts/#Moderustic" FontWeight="Bold" Foreground="#524334" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        <Image Source="/Images/стрелочка.png" Width="16" Height="10" RenderTransformOrigin="0.609,0.981" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="175,0,0,0"/>
+                        <Image x:Name="ShelvesArrow" Source="/Images/стрелочка.png" Width="16" Height="10" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="175,0,0,0" RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform>
+                                <RotateTransform x:Name="ShelvesArrowRotation" Angle="0"/>
+                            </Image.RenderTransform>
+                        </Image>
                     </Grid>
 
-                    <!-- СПРАВОЧНИК ПОЛОК -->
-                    <StackPanel Margin="36,0,24,0">
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Cursor="Hand">
-                            <Image Source="/Images/shelf 1.png" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Классика" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <!-- КОНТЕЙНЕР С ПОЛКАМИ (ТО, ЧТО БУДЕТ СВОРАЧИВАТЬСЯ) -->
+                    <StackPanel x:Name="ShelvesContainer" Margin="36,0,24,0">
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Cursor="Hand">
-                            <Image Source="/Images/shelf 1.png" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Учёба" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
-                        </StackPanel>
+                        <ItemsControl x:Name="ShelvesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Cursor="Hand" MouseLeftButtonUp="Shelf_Click" Tag="{Binding Id}">
+                                        <Image Source="/Images/shelf 1.png" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,22" Cursor="Hand">
-                            <Image Source="/Images/shelf 1.png" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Прочитать позже" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Cursor="Hand">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14" Cursor="Hand" MouseLeftButtonUp="AddShelf_Click">
                             <TextBlock Text="➕ " FontSize="12" Foreground="#524334" VerticalAlignment="Center" Margin="4,0,10,0"/>
                             <TextBlock Text="Новая полка" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" Cursor="Hand" Margin="0,0,0,0">
+                        <!-- КНОПКА РЕДАКТИРОВАНИЯ -->
+                        <StackPanel x:Name="MenuEdit" Orientation="Horizontal" Cursor="Hand" Margin="0,0,0,0" MouseLeftButtonUp="MenuEdit_Click">
                             <Image Source="/Images/pencil 1.png" Width="18" Height="18" Margin="2,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Редактировать" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TextEdit" Text="Редактировать" FontSize="14" FontFamily="pack://application:,,,/Fonts/#Moderustic" Foreground="#524334" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 3. ПРАВАЯ ОСНОВНАЯ ЧАСТЬ (БИБЛИОТЕКА) -->
+        <!-- ПРАВАЯ ОСНОВНАЯ ЧАСТЬ -->
         <Grid Grid.Row="1" Grid.Column="1" Background="#F7F2EA">
-            
+            <!-- Контент -->
         </Grid>
     </Grid>
-</Window> 
+</Window>
