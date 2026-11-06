@@ -1,0 +1,75 @@
+﻿<Window x:Class="Weave.Dialogs.AddBookWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Weave.Controls"
+        Title="Добавление книги" Width="727" SizeToContent="Height"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="#F7F2EA"
+        FontFamily="{StaticResource UiFont}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Заголовок -->
+        <Border Grid.Row="0" BorderBrush="#E6DFD5" BorderThickness="0,0,0,1" Padding="30,22,30,16">
+            <TextBlock Text="Добавление книги" FontSize="28" FontWeight="SemiBold" Foreground="#524334"/>
+        </Border>
+
+        <!-- Содержимое -->
+        <StackPanel Grid.Row="1" Margin="30,20,30,24">
+            <TextBlock Text="Файл книги (EPUB)" Style="{StaticResource FieldLabel}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="FilePathBox" Style="{StaticResource RoundedTextBox}" IsReadOnly="True"/>
+                <Button Grid.Column="1" Content="Выбрать файл" Style="{StaticResource SoftButton}"
+                        Margin="14,0,0,0" Click="Browse_Click"/>
+            </Grid>
+            <TextBlock x:Name="HintText" Margin="0,6,0,18" FontSize="12" Foreground="#8A7762" TextWrapping="Wrap"
+                       Text="Выберите файл EPUB: название, автор и обложка подтянутся автоматически."/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="208"/>
+                    <ColumnDefinition Width="30"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <controls:BookCover x:Name="Cover" Grid.Column="0" Width="208" Height="277"
+                                    VerticalAlignment="Top" Fill="#B9A98F"/>
+
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Название" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TitleBox" Style="{StaticResource RoundedTextBox}" Margin="0,0,0,16"
+                             TextChanged="TitleBox_TextChanged"/>
+
+                    <TextBlock Text="Автор" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="AuthorBox" Style="{StaticResource RoundedTextBox}" Margin="0,0,0,16"
+                             TextChanged="AuthorBox_TextChanged"/>
+
+                    <TextBlock Text="Жанр" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GenreBox" Style="{StaticResource RoundedTextBox}"/>
+                    <TextBlock Text="Если в файле жанр не указан, введите его вручную."
+                               Margin="0,6,0,16" FontSize="12" Foreground="#8A7762"/>
+
+                    <TextBlock Text="Полка" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="ShelfCombo" Style="{StaticResource RoundedComboBox}"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <!-- Нижняя панель с кнопками -->
+        <Border Grid.Row="2" Background="#EFE7DC" Padding="30,18">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Отмена" IsCancel="True" Style="{StaticResource SecondaryButton}" Margin="0,0,12,0"/>
+                <Button x:Name="AddButton" Content="Добавить в библиотеку" IsDefault="True"
+                        Style="{StaticResource PrimaryButton}" IsEnabled="False" Click="Add_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

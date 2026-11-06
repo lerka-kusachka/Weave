@@ -1,9 +1,502 @@
 ﻿<Application x:Class="Weave.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Weave"
-             StartupUri="MainWindow.xaml">
+             xmlns:local="clr-namespace:Weave">
+    <!-- StartupUri убран: главное окно создаётся в App.xaml.cs после подключения к базе -->
     <Application.Resources>
-         
+
+        <FontFamily x:Key="UiFont">pack://application:,,,/Fonts/#Moderustic</FontFamily>
+
+        <!-- ============ ВЕКТОРНЫЕ ИКОНКИ ============ -->
+        <!-- Нарисованы по вашим PNG. Векторы остаются чёткими при любом размере окна и масштабе Windows. -->
+        <Geometry x:Key="IconSearch">F0 M460.50,504.61 C448.86,501.78 447.59,500.67 384.50,437.88 L324.50,378.17 L319.06,381.70 C274.54,410.57 217.51,421.18 165.02,410.38 C94.85,395.94 35.84,344.76 11.78,277.50 C-3.79,233.97 -4.20,183.56 10.66,140.05 C32.17,77.05 85.99,25.88 149.49,8.05 C282.92,-29.42 414.00,69.41 414.00,207.49 C414.00,243.77 403.60,282.85 386.42,311.13 L382.73,317.21 L443.74,378.35 C482.22,416.91 505.68,441.16 507.25,444.00 C513.27,454.90 513.73,470.62 508.35,482.02 C499.94,499.85 479.87,509.32 460.50,504.61 Z M217.98,345.97 C282.14,340.29 333.26,293.33 344.06,230.15 C355.26,164.67 316.79,98.90 254.20,76.53 C174.52,48.04 88.67,95.93 70.51,179.00 C68.24,189.38 67.41,214.76 68.97,226.30 C75.73,276.27 111.32,320.49 158.83,337.92 C172.43,342.92 183.01,344.96 205.00,346.85 C205.82,346.92 211.67,346.53 217.98,345.97 Z</Geometry>
+        <Geometry x:Key="IconBook">F0 M232.27,414.03 C230.50,412.94 227.37,410.13 225.33,407.78 C205.46,384.90 181.25,371.43 144.00,362.53 C120.72,356.97 96.80,354.37 53.16,352.63 L22.50,351.41 L17.14,348.48 C11.77,345.56 6.60,340.16 3.72,334.49 C-0.02,327.10 -0.10,323.32 0.20,172.00 L0.50,24.50 L3.11,19.00 C8.95,6.69 18.59,0.83 34.05,0.18 C52.89,-0.61 97.65,2.69 120.50,6.55 C174.65,15.70 213.73,35.26 235.00,63.87 C237.47,67.20 239.74,69.94 240.04,69.96 C240.33,69.98 242.17,67.86 244.12,65.25 C266.36,35.51 305.27,15.73 359.50,6.60 C382.66,2.70 428.69,-0.65 447.11,0.22 C462.51,0.96 473.23,7.97 477.86,20.35 L480.00,26.08 L480.00,176.00 C480.00,324.30 479.98,325.98 477.97,331.36 C473.80,342.49 463.14,350.83 452.06,351.62 C449.00,351.84 434.80,352.46 420.50,352.99 C375.80,354.66 348.27,358.44 321.24,366.61 C294.67,374.64 278.50,384.13 260.71,402.14 C254.22,408.71 247.78,414.51 246.39,415.04 C242.25,416.61 235.75,416.15 232.27,414.03 Z M221.00,106.85 C207.13,68.83 169.80,46.55 105.00,37.60 C87.81,35.22 73.90,34.10 52.38,33.36 L33.00,32.69 L33.00,175.76 L33.00,318.84 L39.25,319.38 C42.69,319.68 54.72,320.15 66.00,320.43 C130.63,322.02 183.04,334.59 217.50,356.76 L223.50,360.62 L223.75,237.85 L224.01,115.08 L221.00,106.85 Z M265.06,355.40 C297.61,334.33 351.02,321.92 415.50,320.41 C427.05,320.14 438.86,319.68 441.75,319.39 L447.00,318.86 L447.00,175.77 L447.00,32.69 L428.25,33.36 C329.23,36.91 276.31,59.89 259.31,106.74 L257.00,113.09 L257.00,236.55 C257.00,304.45 257.21,360.00 257.47,360.00 C257.73,360.00 261.14,357.93 265.06,355.40 Z</Geometry>
+        <Geometry x:Key="IconPencil">F0 M1.16,20.06 C0.96,19.93 0.75,19.61 0.75,19.43 C0.75,19.37 0.80,19.21 0.85,19.05 C0.92,18.88 0.97,18.48 1.00,17.94 C1.04,16.99 1.11,16.81 1.57,16.28 C1.92,15.86 1.95,15.76 2.00,14.84 C2.04,13.90 2.07,13.83 2.75,13.03 C3.09,12.64 12.26,3.41 14.02,1.69 L14.56,1.17 L15.20,1.00 C15.56,0.90 16.00,0.77 16.20,0.70 C16.68,0.52 17.02,0.53 17.64,0.74 C17.92,0.85 18.28,0.96 18.43,1.00 C18.66,1.06 18.82,1.18 19.26,1.64 C19.90,2.29 19.97,2.41 20.24,3.33 C20.48,4.16 20.48,4.32 20.25,4.93 C20.15,5.19 20.01,5.64 19.93,5.93 C19.80,6.42 19.77,6.49 19.41,6.85 C19.20,7.06 18.90,7.37 18.75,7.54 C18.59,7.71 18.36,7.94 18.22,8.06 C18.09,8.18 15.84,10.43 13.21,13.06 C8.13,18.16 7.50,18.77 7.21,18.88 C7.11,18.92 6.65,18.97 6.19,19.00 C5.27,19.04 5.09,19.10 4.67,19.47 C4.22,19.88 4.00,19.95 3.00,20.00 C2.50,20.03 2.01,20.08 1.92,20.12 C1.65,20.22 1.37,20.20 1.16,20.06 Z M6.80,17.00 C6.94,16.93 8.65,15.28 10.88,13.04 C13.00,10.93 14.85,9.13 14.99,9.03 C15.30,8.83 15.46,8.55 15.41,8.34 C15.33,8.00 14.85,7.29 14.54,7.05 C14.36,6.91 14.10,6.65 13.95,6.47 C13.67,6.11 13.59,6.05 13.06,5.83 C12.43,5.57 12.82,5.24 8.21,9.86 C5.66,12.42 4.00,14.12 3.93,14.27 C3.65,14.81 3.92,15.64 4.47,15.96 C4.81,16.15 4.88,16.23 5.06,16.58 C5.22,16.86 5.43,17.01 5.77,17.07 C6.26,17.15 6.56,17.13 6.80,17.00 Z M17.02,6.93 C17.09,6.89 17.21,6.78 17.28,6.69 C17.34,6.60 17.66,6.27 17.97,5.95 C18.68,5.23 18.94,4.78 18.99,4.19 C19.02,3.65 18.88,3.30 18.49,3.01 C18.34,2.89 18.13,2.67 18.01,2.52 C17.69,2.09 17.56,2.03 16.94,2.04 C16.29,2.04 16.19,2.09 15.45,2.72 C14.16,3.82 14.05,3.94 14.02,4.30 C13.99,4.60 14.00,4.63 14.20,4.83 C14.32,4.94 14.51,5.09 14.63,5.16 C14.74,5.22 14.92,5.40 15.03,5.55 C15.13,5.70 15.33,5.90 15.47,5.99 C15.61,6.09 15.81,6.30 15.92,6.47 C16.03,6.64 16.18,6.83 16.26,6.89 C16.41,7.02 16.82,7.04 17.02,6.93 Z</Geometry>
+        <Geometry x:Key="IconShelf">F0 M1.83,23.69 C0.75,23.66 0.62,23.64 0.46,23.53 C0.13,23.28 0.03,23.08 0.03,22.68 C0.03,22.34 0.05,22.29 0.21,22.15 C0.38,22.00 0.41,22.00 1.38,22.00 C2.43,22.00 2.68,21.95 2.79,21.71 C2.84,21.57 2.90,18.88 2.87,17.69 C2.83,16.43 2.84,6.38 2.88,5.62 C2.89,5.26 2.88,4.42 2.85,3.75 C2.77,1.93 2.89,1.32 3.38,1.03 C3.59,0.91 3.68,0.91 6.62,0.91 C8.29,0.91 10.12,0.93 10.69,0.94 C11.83,0.97 12.02,0.93 13.05,0.46 C13.70,0.16 14.07,0.08 15.11,0.00 C15.62,-0.04 16.12,-0.08 16.23,-0.10 C16.47,-0.14 17.47,-0.02 17.66,0.08 C17.82,0.17 17.94,0.33 18.13,0.75 C18.21,0.94 18.39,1.28 18.51,1.50 C18.85,2.09 18.94,2.55 19.00,3.88 C19.05,5.12 19.14,5.54 19.50,6.25 C19.82,6.88 20.10,7.00 21.10,6.93 C21.87,6.87 22.25,6.77 23.06,6.41 C24.31,5.84 24.59,5.87 25.30,6.62 C25.90,7.24 26.00,7.45 26.00,8.10 C26.00,9.40 26.20,10.46 26.57,11.20 C26.83,11.72 26.92,12.13 27.00,13.17 C27.12,14.63 27.20,15.04 27.52,15.71 C27.90,16.50 27.93,16.62 28.03,18.05 C28.13,19.39 28.20,19.72 28.56,20.44 C29.15,21.61 29.15,22.88 28.55,23.33 C28.02,23.73 29.10,23.70 15.44,23.71 C8.61,23.72 2.49,23.70 1.83,23.69 Z M9.03,21.87 C9.34,21.70 9.46,21.52 9.45,21.26 C9.45,21.14 9.43,20.68 9.42,20.25 C9.40,19.37 9.36,19.26 9.02,19.09 C8.80,18.98 8.59,18.97 6.63,18.95 C4.27,18.93 4.36,18.91 4.15,19.32 C4.02,19.57 4.03,21.44 4.16,21.69 C4.32,22.00 4.33,22.00 6.66,21.98 C8.55,21.97 8.87,21.95 9.03,21.87 Z M13.86,21.93 C14.48,21.80 14.58,21.51 14.22,20.84 L14.00,20.43 L14.00,19.54 C14.00,18.49 13.94,18.25 13.48,17.26 C13.08,16.42 13.03,16.20 12.93,14.88 C12.86,13.84 12.79,13.51 12.47,12.66 C12.20,11.93 12.14,11.58 12.06,10.28 C11.94,8.50 11.78,7.84 11.43,7.84 C11.01,7.84 10.90,8.74 10.98,11.75 C11.01,13.00 11.03,15.74 11.03,17.83 L11.03,21.63 L11.24,21.82 L11.44,22.00 L12.50,22.00 C13.08,22.00 13.69,21.97 13.86,21.93 Z M20.85,21.84 C21.10,21.65 21.16,21.38 21.07,20.91 C21.02,20.70 20.96,20.26 20.94,19.92 C20.89,19.28 20.78,19.01 20.50,18.80 C20.35,18.69 20.33,18.69 19.87,18.81 C19.57,18.90 18.97,18.97 18.11,19.03 C16.69,19.12 16.26,19.24 16.03,19.59 C15.87,19.83 15.92,21.32 16.10,21.62 C16.32,22.00 16.33,22.00 18.60,21.98 C20.60,21.97 20.68,21.96 20.85,21.84 Z M26.66,21.94 C27.05,21.79 27.16,21.45 27.04,20.83 C26.99,20.60 26.93,20.16 26.91,19.86 C26.86,19.19 26.74,18.73 26.51,18.27 C26.17,17.60 26.07,17.13 25.97,15.85 C25.87,14.50 25.76,14.02 25.39,13.26 C25.10,12.68 25.04,12.37 24.95,10.98 C24.84,9.44 24.47,8.41 23.94,8.14 C23.61,7.97 23.32,7.96 22.29,8.09 C20.58,8.30 20.09,8.65 20.14,9.59 C20.16,9.96 20.22,10.12 20.45,10.59 C20.83,11.34 20.93,11.72 21.00,12.88 C21.09,14.17 21.20,14.72 21.53,15.45 C21.89,16.23 21.93,16.39 22.00,17.63 C22.07,18.80 22.18,19.32 22.55,20.19 C22.69,20.52 22.82,20.91 22.85,21.06 C22.91,21.45 23.09,21.79 23.30,21.90 C23.49,22.00 26.41,22.03 26.66,21.94 Z M16.91,17.81 C17.22,17.74 17.72,17.57 18.02,17.43 C18.34,17.28 18.77,17.14 19.07,17.09 C20.03,16.92 20.17,16.70 20.00,15.58 C19.77,14.05 19.76,14.00 19.48,13.39 C19.12,12.63 19.08,12.44 19.00,11.28 C18.91,9.96 18.80,9.46 18.43,8.68 C18.16,8.09 18.11,7.93 18.06,7.40 C18.02,7.06 17.97,6.55 17.94,6.28 C17.89,5.70 17.78,5.45 17.56,5.32 C17.34,5.20 17.16,5.26 16.76,5.56 C16.33,5.88 16.20,5.91 14.81,6.00 C13.03,6.12 12.88,6.23 13.00,7.33 C13.03,7.65 13.09,8.23 13.12,8.62 C13.18,9.37 13.27,9.69 13.65,10.54 C13.89,11.08 13.93,11.32 14.06,12.92 C14.13,13.81 14.27,14.36 14.57,14.96 C14.84,15.50 15.00,16.18 15.00,16.82 C15.00,18.02 15.32,18.18 16.91,17.81 Z M8.82,17.00 C9.27,16.88 9.47,16.45 9.37,15.83 C9.31,15.42 9.28,7.87 9.35,7.17 C9.40,6.59 9.33,6.38 9.01,6.20 C8.79,6.08 8.68,6.07 6.62,6.06 C5.44,6.05 4.42,6.07 4.36,6.09 C4.20,6.16 4.07,6.44 4.06,6.73 C4.06,6.86 4.06,9.12 4.06,11.76 C4.07,16.25 4.07,16.56 4.18,16.76 C4.25,16.88 4.37,16.99 4.48,17.03 C4.72,17.11 8.51,17.08 8.82,17.00 Z M13.63,4.76 C13.92,4.66 14.36,4.48 14.61,4.35 C15.06,4.12 15.60,4.00 16.19,4.00 C17.07,4.00 17.44,3.56 17.15,2.89 C17.10,2.76 17.03,2.40 17.00,2.08 C16.95,1.44 16.88,1.30 16.52,1.18 C16.23,1.09 16.09,1.13 15.60,1.49 C15.09,1.87 14.87,1.92 13.50,2.01 C11.96,2.10 11.91,2.15 11.98,3.50 C12.02,4.46 12.10,4.72 12.38,4.86 C12.63,4.98 13.07,4.95 13.63,4.76 Z M7.00,4.47 C8.70,4.47 8.75,4.46 8.99,4.15 C9.15,3.95 9.38,3.23 9.38,2.92 C9.38,2.64 9.09,2.29 8.78,2.19 C8.65,2.14 7.84,2.11 6.55,2.11 C4.26,2.09 4.24,2.10 4.07,2.60 C3.93,3.03 4.14,4.15 4.42,4.42 C4.57,4.57 4.59,4.58 4.99,4.53 C5.22,4.50 6.12,4.47 7.00,4.47 Z</Geometry>
+        <Geometry x:Key="IconSort">F0 M8.73,26.40 C8.71,26.38 7.22,26.36 5.42,26.37 C3.35,26.38 2.03,26.36 1.81,26.31 C0.91,26.14 0.52,25.40 0.88,24.56 C1.14,23.96 0.78,24.00 5.91,24.00 C10.26,24.00 10.41,24.00 10.61,24.12 C10.89,24.29 11.00,24.50 11.04,24.90 C11.11,25.51 10.82,26.00 10.39,26.00 C10.33,26.00 10.08,26.10 9.84,26.22 C9.43,26.43 8.85,26.52 8.73,26.40 Z M21.18,26.28 C21.16,26.27 20.96,26.18 20.72,26.10 C20.36,25.97 20.22,25.86 19.80,25.46 C19.53,25.19 19.26,24.91 19.19,24.84 C19.12,24.77 18.88,24.54 18.67,24.33 C18.46,24.12 18.23,23.88 18.16,23.82 C18.09,23.75 17.87,23.53 17.66,23.32 C16.07,21.73 16.00,21.65 15.99,21.43 C15.96,20.74 16.13,20.36 16.56,20.14 C16.81,20.01 16.91,19.99 17.41,20.02 C18.15,20.05 18.31,20.14 18.67,20.71 C19.28,21.68 19.62,21.81 19.93,21.20 C19.99,21.10 20.01,18.70 20.01,11.53 C20.01,6.29 20.03,1.86 20.06,1.68 C20.13,1.20 20.27,1.06 20.88,0.85 C21.52,0.63 21.62,0.65 22.11,1.06 C22.79,1.62 22.72,0.48 22.73,11.43 C22.73,18.11 22.76,21.03 22.80,21.08 C22.89,21.17 23.59,21.02 23.79,20.86 C23.87,20.79 23.98,20.65 24.04,20.54 C24.28,20.07 24.41,20.00 25.01,20.00 C25.72,20.00 25.90,20.14 26.16,20.84 C26.37,21.41 26.35,21.61 26.05,22.26 C25.85,22.68 25.78,22.77 25.48,22.97 C25.26,23.11 25.06,23.31 24.97,23.48 C24.87,23.64 24.67,23.84 24.47,23.98 C24.26,24.11 24.06,24.31 23.97,24.48 C23.87,24.64 23.67,24.84 23.47,24.98 C23.27,25.11 23.06,25.31 22.97,25.47 C22.78,25.79 22.61,25.92 22.06,26.14 C21.70,26.30 21.26,26.36 21.18,26.28 Z M11.92,18.97 C11.90,18.94 9.60,18.93 6.80,18.93 C2.05,18.94 1.70,18.93 1.50,18.83 C1.24,18.70 0.62,17.76 0.62,17.49 C0.62,17.24 1.08,16.29 1.28,16.14 L1.45,16.00 L6.97,16.00 C11.11,16.00 12.54,16.02 12.66,16.07 C12.75,16.12 12.92,16.32 13.06,16.56 C13.20,16.78 13.36,17.05 13.43,17.16 C13.62,17.43 13.60,17.56 13.30,17.96 C13.15,18.15 12.98,18.40 12.91,18.51 C12.84,18.62 12.71,18.76 12.62,18.82 C12.46,18.94 11.99,19.03 11.92,18.97 Z M1.28,10.86 C1.09,10.71 0.62,9.76 0.62,9.52 C0.62,9.28 1.19,8.31 1.41,8.18 C1.58,8.07 1.89,8.07 8.22,8.08 L14.84,8.09 L15.14,8.27 C15.75,8.63 16.00,9.09 16.00,9.87 C16.00,10.46 15.88,10.73 15.54,10.88 C15.29,10.99 14.96,11.00 8.37,11.00 L1.45,11.00 L1.28,10.86 Z M1.28,2.88 C1.03,2.73 0.89,2.52 0.78,2.09 C0.64,1.54 0.78,1.19 1.27,0.91 C1.76,0.63 1.89,0.62 9.41,0.63 C13.33,0.63 16.69,0.61 16.88,0.59 C17.18,0.55 17.29,0.58 17.82,0.78 C18.59,1.08 18.75,1.20 18.79,1.55 C18.87,2.14 18.49,2.79 17.97,2.93 C17.79,2.98 15.33,3.00 9.59,3.00 C1.79,3.00 1.46,2.99 1.28,2.88 Z</Geometry>
+        <Geometry x:Key="IconNote">F0 M2.56,33.00 C1.69,32.91 1.50,32.75 0.22,31.05 L0.03,30.80 L0.01,17.14 C-0.00,7.58 0.01,3.40 0.06,3.24 C0.10,3.11 0.26,2.86 0.43,2.68 C0.59,2.49 0.90,2.13 1.12,1.86 C1.64,1.21 1.89,1.07 2.67,0.99 C3.05,0.96 7.89,0.94 15.47,0.95 C29.45,0.97 28.05,0.91 28.65,1.58 C29.50,2.54 29.84,2.97 29.91,3.18 C29.98,3.36 30.00,5.43 30.00,13.42 C30.00,24.60 30.04,23.61 29.54,24.02 C29.38,24.15 29.16,24.38 29.06,24.54 C28.95,24.69 28.75,24.90 28.60,25.01 C28.46,25.11 28.23,25.34 28.09,25.52 C27.94,25.72 27.71,25.91 27.51,26.02 C27.29,26.14 27.15,26.27 27.06,26.43 C26.95,26.66 26.61,27.00 26.50,27.00 C26.39,27.00 26.05,27.34 25.94,27.57 C25.85,27.73 25.71,27.86 25.49,27.98 C25.29,28.09 25.07,28.28 24.91,28.49 C24.77,28.67 24.53,28.89 24.38,28.98 C24.22,29.07 23.93,29.30 23.72,29.50 C23.51,29.70 23.23,29.92 23.09,30.01 C22.96,30.09 22.69,30.29 22.51,30.46 C22.33,30.62 21.99,30.88 21.76,31.03 C21.53,31.17 21.25,31.41 21.14,31.55 C21.03,31.69 20.79,31.88 20.61,31.98 C20.39,32.10 20.21,32.26 20.05,32.50 C19.64,33.08 20.52,33.03 11.25,33.04 C6.73,33.04 2.82,33.03 2.56,33.00 Z M15.72,30.88 C16.08,30.68 16.08,30.73 16.07,27.15 C16.06,25.35 16.08,23.77 16.10,23.64 C16.13,23.49 16.23,23.33 16.44,23.13 C16.60,22.97 16.83,22.69 16.93,22.51 C17.13,22.17 18.05,21.21 18.32,21.05 C18.44,20.98 19.20,20.97 22.41,20.96 C26.61,20.94 26.83,20.94 27.12,20.78 C27.53,20.57 27.51,21.19 27.50,12.50 L27.50,4.62 L27.11,3.93 C26.85,3.48 26.66,3.21 26.55,3.15 C26.40,3.07 24.72,3.06 14.96,3.06 C3.85,3.06 3.53,3.06 3.38,3.18 C3.29,3.24 3.14,3.45 3.04,3.63 C2.95,3.82 2.78,4.11 2.68,4.29 L2.50,4.61 L2.50,17.00 L2.50,29.38 L2.84,29.99 C3.28,30.78 3.30,30.80 3.57,30.89 C3.88,31.00 15.52,30.98 15.72,30.88 Z M20.01,29.39 C20.20,29.19 20.47,28.93 20.60,28.81 C20.73,28.69 20.92,28.49 21.02,28.36 C21.11,28.23 21.31,28.08 21.46,28.01 C21.67,27.92 21.80,27.79 21.98,27.52 C22.15,27.26 22.31,27.11 22.51,27.00 C22.72,26.89 22.87,26.74 23.03,26.50 C23.19,26.25 23.33,26.11 23.53,26.01 C23.69,25.93 23.93,25.72 24.08,25.55 C24.22,25.38 24.50,25.13 24.70,24.99 C24.89,24.86 25.18,24.64 25.35,24.50 C25.51,24.36 25.83,24.15 26.07,24.03 C26.56,23.78 26.69,23.60 26.57,23.34 C26.43,23.02 26.35,23.02 23.14,23.05 C21.42,23.06 20.05,23.10 19.91,23.14 C19.55,23.23 19.16,23.64 19.04,24.05 C18.91,24.47 18.88,29.34 19.00,29.56 C19.19,29.92 19.54,29.86 20.01,29.39 Z M7.50,15.35 C7.38,15.30 7.06,15.18 6.79,15.08 C6.17,14.86 6.03,14.69 6.04,14.23 C6.04,13.64 6.44,13.20 7.08,13.06 C7.31,13.02 9.82,13.00 15.16,13.01 L22.92,13.03 L23.29,13.22 C23.74,13.45 23.94,13.77 23.95,14.25 C23.95,14.66 23.83,14.84 23.46,14.97 C23.29,15.03 22.96,15.16 22.73,15.27 C22.30,15.45 22.28,15.45 21.82,15.38 C21.31,15.30 8.27,15.32 7.91,15.40 C7.79,15.42 7.63,15.40 7.50,15.35 Z M7.27,9.41 C7.09,9.29 6.78,9.12 6.59,9.03 C6.20,8.86 6.09,8.75 6.04,8.48 C5.97,8.15 6.11,7.80 6.44,7.49 C6.98,6.97 6.40,7.00 15.00,7.00 C19.78,7.00 22.68,7.02 22.81,7.06 C23.47,7.24 23.94,7.77 23.95,8.31 C23.95,8.70 23.85,8.83 23.39,9.04 C23.21,9.12 22.91,9.29 22.73,9.41 C22.43,9.62 22.39,9.63 22.10,9.59 C21.64,9.53 8.90,9.46 8.56,9.52 C7.72,9.66 7.62,9.65 7.27,9.41 Z</Geometry>
+
+        <!-- ============ АНИМАЦИЯ НАЖАТИЯ (общая для кнопок) ============ -->
+        <Storyboard x:Key="PressDown">
+            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.97" Duration="0:0:0.08"/>
+            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.97" Duration="0:0:0.08"/>
+        </Storyboard>
+        <Storyboard x:Key="PressUp">
+            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.14"/>
+            <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.14"/>
+        </Storyboard>
+
+        <!-- Подпись над полем -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="#7A6652"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+
+        <!-- Скруглённое поле ввода -->
+        <Style x:Key="RoundedTextBox" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="CaretBrush" Value="#524334"/>
+            <Setter Property="SelectionBrush" Value="#D9C3A5"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="#FFFBF2" BorderBrush="#E6DFD5" BorderThickness="1" CornerRadius="16">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="16,0" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Тёмная основная кнопка -->
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#F7F2EA"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Padding" Value="28,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="24" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="Scale"/>
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#524334"/>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#6A5744" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#524334" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressDown}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressUp}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Светлая кнопка с рамкой -->
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Padding" Value="24,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border BorderBrush="#D9C3A5" BorderThickness="1" CornerRadius="24"
+                                Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="Scale"/>
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#00ECE1D2"/>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#ECE1D2" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#00ECE1D2" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressDown}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressUp}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Бежевая кнопка без рамки («Выбрать файл») -->
+        <Style x:Key="SoftButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Padding" Value="26,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="25" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="Scale"/>
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#ECE1D2"/>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#E3D5C1" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#ECE1D2" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressDown}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressUp}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Светлая «таблетка» верхней панели (фильтр жанров) -->
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="Padding" Value="26,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="30" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="Scale"/>
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#ECE1D2"/>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#E3D5C1" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#ECE1D2" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressDown}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressUp}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Тёмная «таблетка» верхней панели («Добавить книгу») -->
+        <Style x:Key="DarkPillButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#F7F2EA"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="Padding" Value="26,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="30" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="Scale"/>
+                            </Border.RenderTransform>
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#524334"/>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#6A5744" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#524334" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressDown}"/>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard Storyboard="{StaticResource PressUp}"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Кнопка «···» на плитке книги -->
+        <Style x:Key="DotsButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="8" Padding="6,0">
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#00ECE1D2"/>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#ECE1D2" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#00ECE1D2" Duration="0:0:0.16"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ============ ВЫПАДАЮЩИЕ СПИСКИ ============ -->
+
+        <!-- Карточка выпадающего списка: скругления, мягкая тень (поля Margin оставлены под тень) -->
+        <Style x:Key="DropCard" TargetType="Border">
+            <Setter Property="Background" Value="#FBF7F0"/>
+            <Setter Property="BorderBrush" Value="#E6DFD5"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="20"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="Margin" Value="14,6,14,22"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="#3B2F22" Opacity="0.14" BlurRadius="22" ShadowDepth="6" Direction="270"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Строка выпадающего списка. Tag="checked" показывает галочку. -->
+        <Style x:Key="DropRow" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="14" Padding="{TemplateBinding Padding}">
+                            <Border.Background>
+                                <SolidColorBrush x:Name="Bg" Color="#00ECE1D2"/>
+                            </Border.Background>
+                            <Grid>
+                                <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                                <Path x:Name="Check" Visibility="Collapsed" Data="M1,6 L5.5,10.5 L13,1.5"
+                                      Stroke="#524334" StrokeThickness="2" StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="checked">
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#ECE1D2" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation Storyboard.TargetName="Bg" Storyboard.TargetProperty="Color" To="#00ECE1D2" Duration="0:0:0.16"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Тонкая полоса прогресса чтения -->
+        <Style x:Key="ThinProgress" TargetType="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" Background="#E3D5C1" CornerRadius="3"/>
+                            <Border x:Name="PART_Indicator" Background="#9C7E62" CornerRadius="3" HorizontalAlignment="Left"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Выпадающий список (ComboBox) в стиле приложения -->
+        <Style x:Key="RoundedComboBox" TargetType="ComboBox">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="#FFFBF2" BorderBrush="#E6DFD5" BorderThickness="1" CornerRadius="16"/>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Margin="16,0,44,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                            <Path Data="M1,1 L8,8 L15,1" Stroke="#524334" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0"
+                                  IsHitTestVisible="False"/>
+                            <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" HorizontalOffset="-14"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="None">
+                                <Border x:Name="DropCard" Style="{StaticResource DropCard}"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Padding="14,10" CornerRadius="14" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#ECE1D2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
     </Application.Resources>
 </Application>

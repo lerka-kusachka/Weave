@@ -1,106 +1,327 @@
-﻿using System;
-using System.Collections.ObjectModel;
-using System.Linq;
+﻿using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Microsoft.Data.Sqlite;
 using Weave.Data;
-using Microsoft.Win32;
+using Weave.Dialogs;
+using Weave.Services;
+using Weave.ViewModels;
 
 namespace Weave
 {
     public partial class MainWindow : Window
     {
-        private ObservableCollection<Shelf> _shelves = new();
-        private ShelfRepository _shelfRepo;
+        private const string AllGenres = "Все жанры";
+        private const long NoShelfId = 0; // служебный пункт «Без полки» (у настоящих полок id начинаются с 1)
+
+        // Цвета интерфейса
+        private static readonly Color Brown = Color.FromRgb(0x52, 0x43, 0x34);
+        private static readonly Color Cream = Color.FromRgb(0xF7, 0xF2, 0xEA);
+        private static readonly Color MenuHover = Color.FromRgb(0xE6, 0xDA, 0xCB);
+        private static readonly Color MenuIdle = Color.FromArgb(0, 0xEF, 0xE7, 0xDC);
+
+        // В списке слева: настоящие полки и в конце служебный пункт «Без полки»
+        private readonly ObservableCollection<Shelf> _shelfItems = new();
+        private readonly ShelfRepository _shelfRepo;
+        private readonly BookRepository _bookRepo;
+
+        private List<BookCardViewModel> _cards = new();
+
         private bool _isEditMode = false;
         private bool _isShelvesExpanded = true;
+        private bool _booksViewActive = true;
+
+        private long? _activeShelfId;   // выбранная полка (null = все книги, NoShelfId = «Без полки»)
+        private string? _activeGenre;   // выбранный жанр (null = все жанры)
+        private bool _ready;            // окно полностью создано, можно обновлять список по событиям
+        private DateTime _genreClosedAt = DateTime.MinValue;
+
+        private IEnumerable<Shelf> RealShelves => _shelfItems.Where(s => s.Id != NoShelfId);
 
         public MainWindow()
         {
             InitializeComponent();
             _shelfRepo = new ShelfRepository(App.Db);
-            ShelvesList.ItemsSource = _shelves;
+            _bookRepo = new BookRepository(App.Db);
+            ShelvesList.ItemsSource = _shelfItems;
+
+            // Список жанров открывается строго по центру под кнопкой фильтра
+            GenrePopup.CustomPopupPlacementCallback = CenterUnderTarget;
+
             LoadShelves();
+            RefreshBooks();
+            _ready = true;
         }
 
-        // ============ ВЕРХНЯЯ ПАНЕЛЬ ============
+        private static CustomPopupPlacement[] CenterUnderTarget(Size popupSize, Size targetSize, Point offset) =>
+            new[]
+            {
+                new CustomPopupPlacement(
+                    new Point((targetSize.Width - popupSize.Width) / 2, targetSize.Height),
+                    PopupPrimaryAxis.None)
+            };
 
-        // Срабатывает ДО клика. Если список открыт - закрываем его
+        // ============ ОШИБКИ БАЗЫ И ФАЙЛОВ ============
+
+        /// Выполняет действие и вместо падения программы показывает понятное сообщение.
+        private bool TryRun(Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this,
+                    "Не удалось выполнить операцию с базой данных или файлом.\n\n" + ex.Message,
+                    "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+        }
+
+        // ============ СПИСОК КНИГ ============
+
+        /// Перечитывает книги из базы с учётом выбранных полки, жанра и текста поиска.
+        private void RefreshBooks()
+        {
+            var books = new List<Book>();
+            var search = SearchTextBox.Text;
+
+            TryRun(() =>
+            {
+                // Если выбранного жанра больше нет ни у одной книги, сбрасываем фильтр
+                var genres = _bookRepo.GetGenres();
+                if (_activeGenre != null && !genres.Contains(_activeGenre, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    _activeGenre = null;
+                    SelectedGenreText.Text = AllGenres;
+                }
+
+                bool noShelf = _activeShelfId == NoShelfId;
+                long? shelfFilter = _activeShelfId is > 0 ? _activeShelfId : null;
+                books = _bookRepo.Get(genre: _activeGenre, shelfId: shelfFilter, noShelf: noShelf, search: search);
+            });
+
+            _cards = books.Select(b => new BookCardViewModel(b)).ToList();
+            BooksList.ItemsSource = _cards;
+
+            bool filtered = _activeGenre != null || _activeShelfId != null || !string.IsNullOrWhiteSpace(search);
+            EmptyText.Text = filtered
+                ? "Ничего не найдено"
+                : "Библиотека пока пуста.\nНажмите «Добавить книгу», чтобы загрузить первую.";
+            EmptyText.Visibility = _cards.Count == 0 && BooksArea.Visibility == Visibility.Visible
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        // ============ ВЕРХНЯЯ ПАНЕЛЬ: ЖАНРЫ ============
+
+        // Срабатывает ДО клика. Если список открыт, закрываем его и гасим клик, чтобы он не открылся снова
         private void GenreButton_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (GenrePopup.IsOpen)
             {
-                GenrePopup.IsOpen = false; // Закроется, стрелка вернется вниз через событие Closed
-                e.Handled = true; // Блокируем клик, чтобы список не открылся снова
+                GenrePopup.IsOpen = false;
+                e.Handled = true;
             }
         }
 
-        // Срабатывает ПОСЛЕ клика (если мы его не заблокировали выше)
-        private void GenreButton_Click(object sender, MouseButtonEventArgs e)
+        private void GenreButton_Click(object sender, RoutedEventArgs e)
         {
-            // Переключаем список (Открыт -> Закрыт, Закрыт -> Открыт)
-            GenrePopup.IsOpen = !GenrePopup.IsOpen;
+            // Если список только что закрылся от этого же нажатия, заново не открываем
+            if ((DateTime.UtcNow - _genreClosedAt).TotalMilliseconds < 250) return;
 
-            // Крутим стрелочку. Как у полок: Открыто = Angle 0 (вниз), Закрыто = Angle 180 (вверх)
-            // Если у тебя картинка перевернута, просто поменяй 0 и 180 местами.
-            GenreArrowRotation.Angle = GenrePopup.IsOpen ? 0 : 180;
+            BuildGenreList(); // жанры берём из базы, чтобы в списке были актуальные
 
-            // Блокируем клик, чтобы WPF не закрыл попап автоматически
-            e.Handled = true;
+            // Карточка чуть шире кнопки, чтобы список выглядел аккуратно по центру
+            GenreCard.Width = Math.Max(GenreButton.ActualWidth, 240);
+            GenrePopup.IsOpen = true;
         }
 
-        // Когда меню закрывается (клик мимо или выбор жанра) - возвращаем стрелочку
-        private void GenrePopup_Closed(object sender, EventArgs e)
+        private void GenrePopup_Opened(object? sender, EventArgs e)
         {
-            GenreArrowRotation.Angle = 180; // Возвращаем в положение "закрыто"
+            UiAnimations.DropIn(GenreCard);
+            UiAnimations.Rotate(GenreArrowRotation, 180);
+        }
+
+        private void GenrePopup_Closed(object? sender, EventArgs e)
+        {
+            _genreClosedAt = DateTime.UtcNow;
+            UiAnimations.Rotate(GenreArrowRotation, 0);
+        }
+
+        private void BuildGenreList()
+        {
+            GenreList.Children.Clear();
+            AddGenreItem(AllGenres, _activeGenre == null);
+
+            var genres = new List<string>();
+            TryRun(() => genres = _bookRepo.GetGenres());
+            foreach (var genre in genres)
+                AddGenreItem(genre, string.Equals(genre, _activeGenre, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        private void AddGenreItem(string text, bool isChecked)
+        {
+            var row = new Button
+            {
+                Content = text,
+                Style = (Style)FindResource("DropRow"),
+                Tag = isChecked ? "checked" : null // галочка справа у выбранного жанра
+            };
+            if (isChecked) row.FontWeight = FontWeights.SemiBold;
+            row.Click += GenreItem_Click;
+            GenreList.Children.Add(row);
         }
 
         // Выбор жанра
-        private void GenreItem_Click(object sender, MouseButtonEventArgs e)
+        private void GenreItem_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is TextBlock textBlock)
+            if (sender is Button { Content: string text })
             {
-                SelectedGenreText.Text = textBlock.Text;
+                _activeGenre = text == AllGenres ? null : text;
+                SelectedGenreText.Text = text;
                 GenrePopup.IsOpen = false;
-                // Стрелочка сама вернется в нужное положение через событие Closed
+                SetBooksView(true);
+                RefreshBooks();
             }
         }
 
-        // Заглушка для поиска
-        private void SearchTextBox_GotFocus(object sender, RoutedEventArgs e)
-        {
-            if (SearchTextBox.Text == "Найти книгу")
-            {
-                SearchTextBox.Text = "";
-                SearchTextBox.Foreground = Brushes.Black;
-            }
-        }
+        // ============ ВЕРХНЯЯ ПАНЕЛЬ: ПОИСК И ДОБАВЛЕНИЕ ============
 
-        private void SearchTextBox_LostFocus(object sender, RoutedEventArgs e)
+        // Поиск по названию и автору: список обновляется по мере ввода
+        private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(SearchTextBox.Text))
-            {
-                SearchTextBox.Text = "Найти книгу";
-                SearchTextBox.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#524334"));
-            }
+            SearchPlaceholder.Visibility = string.IsNullOrEmpty(SearchTextBox.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            if (!_ready) return;
+            SetBooksView(true);
+            RefreshBooks();
         }
 
         // Кнопка "Добавить книгу"
         private void AddBook_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog
+            long? preselected = _activeShelfId is > 0 ? _activeShelfId : null;
+            var window = new AddBookWindow(_bookRepo, RealShelves.ToList(), preselected) { Owner = this };
+            if (window.ShowDialog() == true)
             {
-                Filter = "Книги EPUB (*.epub)|*.epub|Все файлы (*.*)|*.*",
-                Title = "Выберите книгу для добавления"
+                SetBooksView(true);
+                RefreshBooks();
+            }
+        }
+
+        // ============ МЕНЮ КНИГИ («···» на плитке) ============
+
+        private void BookMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: long bookId } button) return;
+            var card = _cards.FirstOrDefault(c => c.Id == bookId);
+            if (card == null) return;
+
+            ShowBookMenu(button, card);
+        }
+
+        /// Всплывающее меню книги в том же стиле, что и список жанров.
+        /// Два «экрана»: основное меню и выбор полки.
+        private void ShowBookMenu(Button anchor, BookCardViewModel card)
+        {
+            const double width = 236;
+
+            var list = new StackPanel();
+            var panel = new Border { Style = (Style)FindResource("DropCard"), Width = width, Child = list };
+            var popup = new Popup
+            {
+                PlacementTarget = anchor,
+                Placement = PlacementMode.Bottom,
+                StaysOpen = false,
+                AllowsTransparency = true,
+                PopupAnimation = PopupAnimation.None,
+                HorizontalOffset = anchor.ActualWidth - width - 14, // правый край меню по правому краю кнопки
+                Child = panel
             };
 
-            if (openFileDialog.ShowDialog() == true)
+            Button Row(string text, Action onClick, bool isChecked = false, Color? foreground = null)
             {
-                string filePath = openFileDialog.FileName;
-                MessageBox.Show($"Вы выбрали файл:\n{filePath}\n\n(Здесь будет парсинг книги)", "В разработке");
+                var row = new Button { Content = text, Style = (Style)FindResource("DropRow"), Tag = isChecked ? "checked" : null };
+                if (foreground != null) row.Foreground = new SolidColorBrush(foreground.Value);
+                if (isChecked) row.FontWeight = FontWeights.SemiBold;
+                row.Click += (_, _) => onClick();
+                return row;
+            }
+
+            Border Divider() => new()
+            {
+                Height = 1,
+                Margin = new Thickness(8, 6, 8, 6),
+                Background = new SolidColorBrush(Color.FromRgb(0xE6, 0xDF, 0xD5))
+            };
+
+            void Move(long? shelfId)
+            {
+                popup.IsOpen = false;
+                if (TryRun(() => _bookRepo.SetShelf(card.Id, shelfId)))
+                    RefreshBooks();
+            }
+
+            void ShowMain()
+            {
+                list.Children.Clear();
+                list.Children.Add(Row("Переместить на полку  ›", ShowShelves));
+                list.Children.Add(Row("Изменить жанр…", () => { popup.IsOpen = false; ChangeGenre(card); }));
+                list.Children.Add(Divider());
+                list.Children.Add(Row("Удалить книгу", () => { popup.IsOpen = false; DeleteBook(card); },
+                                      foreground: Color.FromRgb(0x9B, 0x2C, 0x2C)));
+            }
+
+            void ShowShelves()
+            {
+                list.Children.Clear();
+                list.Children.Add(Row("‹  Назад", ShowMain));
+                list.Children.Add(Divider());
+                list.Children.Add(Row("Без полки", () => Move(null), isChecked: card.ShelfId == null));
+                foreach (var shelf in RealShelves)
+                {
+                    var id = shelf.Id;
+                    list.Children.Add(Row(shelf.Name, () => Move(id), isChecked: card.ShelfId == id));
+                }
+            }
+
+            popup.Opened += (_, _) => UiAnimations.DropIn(panel);
+            ShowMain();
+            popup.IsOpen = true;
+        }
+
+        private void ChangeGenre(BookCardViewModel card)
+        {
+            var dialog = new InputDialog("Изменить жанр", $"Жанр книги «{card.Title}»", card.Genre,
+                                         "Сохранить", allowEmpty: true) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+
+            if (TryRun(() => _bookRepo.SetGenre(card.Id, dialog.Value)))
+                RefreshBooks();
+        }
+
+        private void DeleteBook(BookCardViewModel card)
+        {
+            var answer = MessageBox.Show(this,
+                $"Удалить книгу «{card.Title}» из библиотеки?\n\nЕё выделения и заметки тоже будут удалены. Сам файл книги на диске останется.",
+                "Удаление книги", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+
+            // Выделения удаляются каскадом средствами базы. Файл обложки удаляем уже после записи в базе.
+            if (TryRun(() => _bookRepo.Delete(card.Id)))
+            {
+                CoverStorage.TryDelete(card.CoverPath);
+                RefreshBooks();
             }
         }
 
@@ -108,32 +329,50 @@ namespace Weave
 
         private void MenuBooks_Click(object sender, MouseButtonEventArgs e)
         {
-            SetActiveMenu(MenuBooks, TextBooks, IconBooks);
-            SetInactiveMenu(MenuNotes, TextNotes, IconNotes);
+            // «Книги» показывает всю библиотеку: выбор полки сбрасывается
+            _activeShelfId = null;
+            SyncShelfSelection();
+            SetBooksView(true);
+            RefreshBooks();
         }
 
         private void MenuNotes_Click(object sender, MouseButtonEventArgs e)
         {
-            SetActiveMenu(MenuNotes, TextNotes, IconNotes);
-            SetInactiveMenu(MenuBooks, TextBooks, IconBooks);
+            SetBooksView(false);
         }
 
-        private void SetActiveMenu(Border menuBorder, TextBlock menuText, Rectangle menuIcon)
+        private bool IsActiveMenu(Border border) => border == (_booksViewActive ? MenuBooks : MenuNotes);
+
+        private void Menu_MouseEnter(object sender, MouseEventArgs e)
         {
-            var activeColor = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F7F2EA"));
-            menuBorder.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#524334"));
-            menuText.Foreground = activeColor;
-            menuText.FontWeight = FontWeights.SemiBold;
-            menuIcon.Fill = activeColor;
+            if (sender is Border border && !IsActiveMenu(border))
+                UiAnimations.AnimateBackground(border, MenuHover);
         }
 
-        private void SetInactiveMenu(Border menuBorder, TextBlock menuText, Rectangle menuIcon)
+        private void Menu_MouseLeave(object sender, MouseEventArgs e)
         {
-            var inactiveColor = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#524334"));
-            menuBorder.Background = Brushes.Transparent;
-            menuText.Foreground = inactiveColor;
-            menuText.FontWeight = FontWeights.Normal;
-            menuIcon.Fill = inactiveColor;
+            if (sender is Border border && !IsActiveMenu(border))
+                UiAnimations.AnimateBackground(border, MenuIdle);
+        }
+
+        /// Переключает центральную часть: библиотека или заглушка раздела «Заметки и цитаты».
+        private void SetBooksView(bool showBooks)
+        {
+            _booksViewActive = showBooks;
+            SetMenuState(MenuBooks, TextBooks, IconBooks, showBooks);
+            SetMenuState(MenuNotes, TextNotes, IconNotes, !showBooks);
+
+            BooksArea.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
+            NotesStub.Visibility = showBooks ? Visibility.Collapsed : Visibility.Visible;
+            EmptyText.Visibility = showBooks && _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static void SetMenuState(Border border, TextBlock text, Shape icon, bool active)
+        {
+            UiAnimations.AnimateBackground(border, active ? Brown : MenuIdle);
+            UiAnimations.AnimateForeground(text, active ? Cream : Brown);
+            UiAnimations.AnimateFill(icon, active ? Cream : Brown);
+            text.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
         // ============ СВОРАЧИВАНИЕ ПОЛОК ============
@@ -141,28 +380,33 @@ namespace Weave
         private void ShelvesHeader_Click(object sender, MouseButtonEventArgs e)
         {
             _isShelvesExpanded = !_isShelvesExpanded;
-
-            if (_isShelvesExpanded)
-            {
-                ShelvesContainer.Visibility = Visibility.Visible;
-                ShelvesArrowRotation.Angle = 0; // Вниз
-            }
-            else
-            {
-                ShelvesContainer.Visibility = Visibility.Collapsed;
-                ShelvesArrowRotation.Angle = 180; // ВВЕРХ
-            }
+            ShelvesContainer.Visibility = _isShelvesExpanded ? Visibility.Visible : Visibility.Collapsed;
+            UiAnimations.Rotate(ShelvesArrowRotation, _isShelvesExpanded ? 0 : 180);
         }
 
         // ============ РАБОТА С ПОЛКАМИ ============
 
         private void LoadShelves()
         {
-            _shelves.Clear();
-            foreach (var shelf in _shelfRepo.GetAll())
-            {
-                _shelves.Add(shelf);
-            }
+            var shelves = new List<Shelf>();
+            TryRun(() => shelves = _shelfRepo.GetAll());
+
+            _shelfItems.Clear();
+            foreach (var shelf in shelves)
+                _shelfItems.Add(shelf);
+            _shelfItems.Add(new Shelf { Id = NoShelfId, Name = "Без полки" });
+
+            // Если выбранную полку удалили, сбрасываем выбор
+            if (_activeShelfId != null && _shelfItems.All(s => s.Id != _activeShelfId))
+                _activeShelfId = null;
+
+            SyncShelfSelection();
+        }
+
+        /// Подсвечивает в списке ту полку, которая сейчас выбрана как фильтр (или никакую).
+        private void SyncShelfSelection()
+        {
+            ShelvesList.SelectedItem = _shelfItems.FirstOrDefault(s => s.Id == _activeShelfId);
         }
 
         private void ShelvesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -172,45 +416,73 @@ namespace Weave
 
         private void Shelf_Click(object sender, MouseButtonEventArgs e)
         {
-            if (sender is Grid grid && grid.Tag is long shelfId)
+            if (sender is not Grid { Tag: long shelfId }) return;
+
+            var shelf = _shelfItems.FirstOrDefault(s => s.Id == shelfId);
+            if (shelf == null) return;
+
+            if (_isEditMode)
             {
-                var shelf = _shelves.FirstOrDefault(s => s.Id == shelfId);
-                if (shelf == null) return;
+                // «Без полки» служебная, её нельзя переименовать или удалить
+                if (shelfId != NoShelfId) EditShelf(shelf);
+                else SyncShelfSelection();
+                return;
+            }
 
-                if (_isEditMode)
-                {
-                    string newName = Microsoft.VisualBasic.Interaction.InputBox(
-                        $"Введите новое название для полки «{shelf.Name}».\n(Или оставьте пустым, чтобы УДАЛИТЬ полку)",
-                        "Редактирование полки", shelf.Name);
+            // Обычный режим: клик по полке показывает только её книги, повторный клик снимает фильтр
+            _activeShelfId = _activeShelfId == shelfId ? null : shelfId;
+            SyncShelfSelection();
+            SetBooksView(true);
+            RefreshBooks();
+        }
 
-                    if (string.IsNullOrWhiteSpace(newName))
+        private void EditShelf(Shelf shelf)
+        {
+            var dialog = new InputDialog("Редактирование полки", "Название полки", shelf.Name,
+                                         "Сохранить", deleteText: "Удалить полку") { Owner = this };
+            dialog.ShowDialog();
+
+            switch (dialog.Result)
+            {
+                case InputDialogResult.Ok:
+                    if (dialog.Value != shelf.Name)
                     {
-                        var result = MessageBox.Show($"Вы уверены, что хотите удалить полку «{shelf.Name}»?", "Удаление", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                        if (result == MessageBoxResult.Yes)
+                        bool renamed = false;
+                        if (TryRun(() => renamed = _shelfRepo.Rename(shelf.Id, dialog.Value)))
                         {
-                            _shelfRepo.Delete(shelf.Id);
-                            LoadShelves();
+                            if (renamed) LoadShelves();
+                            else MessageBox.Show(this, "Полка с таким названием уже существует!", "Weave",
+                                                 MessageBoxButton.OK, MessageBoxImage.Information);
                         }
                     }
-                    else if (newName != shelf.Name)
+                    break;
+
+                case InputDialogResult.Delete:
+                    var answer = MessageBox.Show(this,
+                        $"Удалить полку «{shelf.Name}»?\n\nКниги с этой полки не удаляются, они перейдут в «Без полки».",
+                        "Удаление полки", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer == MessageBoxResult.Yes && TryRun(() => _shelfRepo.Delete(shelf.Id)))
                     {
-                        bool success = _shelfRepo.Rename(shelf.Id, newName);
-                        if (success) LoadShelves();
-                        else MessageBox.Show("Полка с таким названием уже существует!");
+                        LoadShelves();
+                        RefreshBooks(); // книги удалённой полки теперь «Без полки»
                     }
-                }
+                    break;
             }
+
+            SyncShelfSelection(); // вернуть подсветку на ту полку, которая выбрана как фильтр
         }
 
         private void AddShelf_Click(object sender, MouseButtonEventArgs e)
         {
-            string newShelfName = Microsoft.VisualBasic.Interaction.InputBox("Введите название новой полки:", "Новая полка", "");
-            if (!string.IsNullOrWhiteSpace(newShelfName))
+            var dialog = new InputDialog("Новая полка", "Название полки", "", "Создать") { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+
+            bool added = false;
+            if (TryRun(() => added = _shelfRepo.Add(new Shelf { Name = dialog.Value })))
             {
-                if (_shelfRepo.Add(new Shelf { Name = newShelfName }))
-                    LoadShelves();
-                else
-                    MessageBox.Show("Полка с таким названием уже существует!");
+                if (added) LoadShelves();
+                else MessageBox.Show(this, "Полка с таким названием уже существует!", "Weave",
+                                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -228,7 +500,7 @@ namespace Weave
             }
             else
             {
-                var normalColor = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#524334"));
+                var normalColor = new SolidColorBrush(Brown);
                 TextEdit.Foreground = normalColor;
                 TextEdit.FontWeight = FontWeights.Normal;
                 IconEdit.Fill = normalColor;
