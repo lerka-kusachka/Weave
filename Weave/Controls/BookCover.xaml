@@ -1,0 +1,25 @@
+﻿<UserControl x:Class="Weave.Controls.BookCover"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <Grid>
+        <!-- Цветная обложка-заглушка (как в макете): автор сверху, название по центру -->
+        <Border Background="{Binding Fill, ElementName=Root}" CornerRadius="2" ClipToBounds="True">
+            <Grid>
+                <Border Margin="12" BorderBrush="#CCFFFFFF" BorderThickness="1" CornerRadius="3"/>
+                <TextBlock Text="{Binding Author, ElementName=Root}" Foreground="White" FontSize="14"
+                           FontFamily="{StaticResource UiFont}" TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="26,26,26,0"/>
+                <TextBlock Text="{Binding Title, ElementName=Root}" Foreground="White" FontSize="26"
+                           FontFamily="Cambria" TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,0"/>
+                <Rectangle Width="24" Height="1" Fill="White" VerticalAlignment="Bottom" Margin="0,0,0,34"/>
+            </Grid>
+        </Border>
+
+        <!-- Настоящая обложка из книги поверх заглушки (если есть) -->
+        <Image Source="{Binding ImageSource, ElementName=Root}" Stretch="UniformToFill"
+               RenderOptions.BitmapScalingMode="HighQuality"/>
+    </Grid>
+</UserControl>

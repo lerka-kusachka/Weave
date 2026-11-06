@@ -146,6 +146,7 @@ public interface IBookRepository
 {
     bool Add(Book book);                   // false, если книга (по хешу) уже есть
     List<Book> Get(string? genre = null, long? shelfId = null, bool noShelf = false, string? search = null);
+    List<string> GetGenres();              // все жанры, которые есть в библиотеке
     void SetShelf(long bookId, long? shelfId);
     void SetGenre(long bookId, string genre);
     void UpdateProgress(long bookId, string position, double percent);
@@ -249,7 +250,7 @@ SELECT last_insert_rowid();";
 
         if (!string.IsNullOrEmpty(genre))
         {
-            where.Add("genre = $genre");
+            where.Add("genre = $genre COLLATE RUNOCASE");
             cmd.Parameters.AddWithValue("$genre", genre);
         }
         if (noShelf) where.Add("shelf_id IS NULL");
@@ -271,6 +272,17 @@ SELECT last_insert_rowid();";
         var list = new List<Book>();
         using var r = cmd.ExecuteReader();
         while (r.Read()) list.Add(Read(r));
+        return list;
+    }
+
+    public List<string> GetGenres()
+    {
+        var list = new List<string>();
+        using var conn = _db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT genre FROM books WHERE genre <> '' GROUP BY genre COLLATE RUNOCASE ORDER BY genre COLLATE RUNOCASE";
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) list.Add(r.GetString(0));
         return list;
     }
 
