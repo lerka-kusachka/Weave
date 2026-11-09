@@ -56,6 +56,54 @@ namespace Weave
             LoadShelves();
             RefreshBooks();
             _ready = true;
+
+            // Окно чтения: «Библиотека» возвращает сюда, закладка сохраняется и при закрытии программы
+            ReaderScreen.CloseRequested += ReaderScreen_CloseRequested;
+            Closing += (_, _) => ReaderScreen.SaveProgress();
+
+            // «К месту в книге» в разделе заметок открывает книгу сразу на выделении
+            NotesScreen.OpenRequested += async (bookId, position) => await OpenBookAsync(bookId, position);
+        }
+
+        private void ExportNotes_Click(object sender, RoutedEventArgs e) => NotesScreen.Export();
+
+        // ============ ОКНО ЧТЕНИЯ ============
+
+        /// Щелчок по обложке книги: Экран 1 -> Экран 3.
+        private async void BookCover_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement { Tag: long bookId }) return;
+            await OpenBookAsync(bookId);
+        }
+
+        /// Открывает книгу в окне чтения. startCfi нужен для перехода к месту из раздела «Заметки и цитаты».
+        private async Task OpenBookAsync(long bookId, string? startCfi = null)
+        {
+            Book? book = null;
+            if (!TryRun(() => book = _bookRepo.GetById(bookId))) return;
+            if (book == null) return;
+
+            // Файл книги лежит там, где был при добавлении. Если его убрали, сообщаем и остаёмся в библиотеке.
+            if (!File.Exists(book.FilePath))
+            {
+                MessageBox.Show(this,
+                    "Файл книги не найден по сохранённому пути:\n" + book.FilePath +
+                    "\n\nВозможно, его переместили или удалили. Книга осталась в библиотеке, " +
+                    "вернуть файл на место можно в любой момент.",
+                    "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            ReaderScreen.Visibility = Visibility.Visible;
+            await ReaderScreen.OpenAsync(book, startCfi);
+        }
+
+        /// Кнопка «Библиотека»: Экран 3 -> Экран 1. Список обновляем, чтобы сразу видеть новый процент прочитанного.
+        private void ReaderScreen_CloseRequested(object? sender, EventArgs e)
+        {
+            ReaderScreen.Visibility = Visibility.Collapsed;
+            RefreshBooks();
+            if (!_booksViewActive) NotesScreen.Reload(); // в книге могли появиться новые выделения
         }
 
         private static CustomPopupPlacement[] CenterUnderTarget(Size popupSize, Size targetSize, Point offset) =>
@@ -355,7 +403,7 @@ namespace Weave
                 UiAnimations.AnimateBackground(border, MenuIdle);
         }
 
-        /// Переключает центральную часть: библиотека или заглушка раздела «Заметки и цитаты».
+        /// Переключает центральную часть: библиотека или раздел «Заметки и цитаты».
         private void SetBooksView(bool showBooks)
         {
             _booksViewActive = showBooks;
@@ -363,7 +411,13 @@ namespace Weave
             SetMenuState(MenuNotes, TextNotes, IconNotes, !showBooks);
 
             BooksArea.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
-            NotesStub.Visibility = showBooks ? Visibility.Collapsed : Visibility.Visible;
+            NotesScreen.Visibility = showBooks ? Visibility.Collapsed : Visibility.Visible;
+            if (!showBooks) NotesScreen.Reload();
+            // В разделе заметок верхняя панель другая: вместо жанров, поиска и «Добавить книгу» кнопка «Экспорт в файл»
+            GenreButton.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
+            SearchBorder.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
+            AddBookButton.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
+            ExportButton.Visibility = showBooks ? Visibility.Collapsed : Visibility.Visible;
             EmptyText.Visibility = showBooks && _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 

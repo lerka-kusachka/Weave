@@ -86,28 +86,28 @@ CREATE TABLE IF NOT EXISTS shelves (
 );
 
 CREATE TABLE IF NOT EXISTS books (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    title            TEXT NOT NULL,
-    author           TEXT NOT NULL DEFAULT '',
-    genre            TEXT NOT NULL DEFAULT '',
-    file_path        TEXT NOT NULL,
-    file_hash        TEXT NOT NULL UNIQUE,
-    cover_path       TEXT,
-    shelf_id         INTEGER REFERENCES shelves(id) ON DELETE SET NULL,
-    last_position    TEXT,
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    title              TEXT NOT NULL,
+    author             TEXT NOT NULL DEFAULT '',
+    genre              TEXT NOT NULL DEFAULT '',
+    file_path          TEXT NOT NULL,
+    file_hash          TEXT NOT NULL UNIQUE,
+    cover_path         TEXT,
+    shelf_id           INTEGER REFERENCES shelves(id) ON DELETE SET NULL,
+    last_position      TEXT,
     progress_percent REAL NOT NULL DEFAULT 0,
-    added_at         TEXT NOT NULL
+    added_at           TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS highlights (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    book_id    INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-    position   TEXT NOT NULL,
-    text       TEXT NOT NULL,
-    color      TEXT NOT NULL DEFAULT 'yellow',
-    note       TEXT,
-    is_quote   INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id      INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    position     TEXT NOT NULL,
+    text         TEXT NOT NULL,
+    color        TEXT NOT NULL DEFAULT 'yellow',
+    note         TEXT,
+    is_quote     INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL,
     UNIQUE (book_id, position)
 );
 
@@ -136,26 +136,27 @@ CREATE INDEX IF NOT EXISTS ix_highlights_book  ON highlights(book_id);
 
 public interface IShelfRepository
 {
-    bool Add(Shelf shelf);                 // false, если полка с таким названием уже есть
+    bool Add(Shelf shelf);                     // false, если полка с таким названием уже есть
     List<Shelf> GetAll();
     bool Rename(long shelfId, string newName);
-    void Delete(long shelfId);             // книги остаются, shelf_id становится NULL
+    void Delete(long shelfId);                 // книги остаются, shelf_id становится NULL
 }
 
 public interface IBookRepository
 {
-    bool Add(Book book);                   // false, если книга (по хешу) уже есть
+    bool Add(Book book);                       // false, если книга (по хешу) уже есть
+    Book? GetById(long id);                    // поиск книги по идентификатору
     List<Book> Get(string? genre = null, long? shelfId = null, bool noShelf = false, string? search = null);
-    List<string> GetGenres();              // все жанры, которые есть в библиотеке
+    List<string> GetGenres();                  // все жанры, которые есть в библиотеке
     void SetShelf(long bookId, long? shelfId);
     void SetGenre(long bookId, string genre);
     void UpdateProgress(long bookId, string position, double percent);
-    void Delete(long bookId);              // выделения удаляются каскадом
+    void Delete(long bookId);                  // выделения удаляются каскадом
 }
 
 public interface IHighlightRepository
 {
-    bool Add(Highlight h);                 // false, если такое выделение уже есть
+    bool Add(Highlight h);                     // false, если такое выделение уже есть
     List<Highlight> GetByBook(long bookId, bool? isQuote = null);
     List<Highlight> GetQuotes();
     void Delete(long highlightId);
@@ -215,10 +216,21 @@ public class ShelfRepository : IShelfRepository
 public class BookRepository : IBookRepository
 {
     private readonly WeaveDb _db;
-    public BookRepository(WeaveDb db) => _db = db;
 
     private const string Columns =
         "id, title, author, genre, file_path, file_hash, cover_path, shelf_id, last_position, progress_percent, added_at";
+
+    public BookRepository(WeaveDb db) => _db = db;
+
+    public Book? GetById(long id)
+    {
+        using var conn = _db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT {Columns} FROM books WHERE id = $id";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? Read(r) : null;
+    }
 
     public bool Add(Book b)
     {

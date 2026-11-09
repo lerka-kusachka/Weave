@@ -1,0 +1,56 @@
+:root {
+  --bg: #F7F2EA;
+  --page: #FBF7F0;
+  --text: #524334;
+  --soft: #7A6652;
+  --line: #E6DFD5;
+  --sand: #ECE1D2;
+  --accent: #9C7E62;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font-family: "Moderustic", "Segoe UI", sans-serif; overflow: hidden; }
+
+#stage { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center;
+  padding: 20px 0; }
+#viewer { width: min(880px, calc(100% - 150px)); height: 100%; background: var(--page);
+  border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 26px rgba(59, 47, 34, .10); overflow: hidden; }
+
+.nav { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px;
+  border: 0; border-radius: 26px; background: var(--sand); color: var(--text);
+  font-size: 34px; line-height: 1; cursor: pointer; padding: 0 0 4px; transition: background .15s; }
+.nav:hover { background: #E3D5C1; }
+.nav:active { transform: translateY(-50%) scale(.95); }
+.nav:disabled { opacity: .35; cursor: default; }
+#prev { left: 24px; }
+#next { right: 24px; }
+
+/* Меню выделения */
+#selmenu { position: fixed; z-index: 20; background: #FBF7F0; border: 1px solid var(--line);
+  border-radius: 18px; padding: 8px; box-shadow: 0 8px 24px rgba(59, 47, 34, .22); }
+#selmenu[hidden], #selmain[hidden], #noteform[hidden], #toast[hidden], #loading[hidden] { display: none; }
+#selmain { display: flex; align-items: center; gap: 8px; }
+#colors { display: flex; gap: 6px; padding: 0 6px; }
+.dot { width: 24px; height: 24px; border-radius: 12px; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.dot[data-color=yellow] { background: #F2D45C; }
+.dot[data-color=green]  { background: #8DC891; }
+.dot[data-color=blue]   { background: #7DB4E0; }
+.dot[data-color=pink]   { background: #EE9DBB; }
+.dot.on { border-color: var(--text); }
+.act { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: var(--sand);
+  color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.act:hover { background: #E3D5C1; }
+.act.dark { background: var(--text); color: #F7F2EA; }
+.act.dark:hover { background: #6A5744; }
+.act.ghost { background: transparent; border: 1px solid #D9C3A5; }
+#noteform { width: 320px; padding: 6px; }
+#noteText { width: 100%; resize: none; border: 1px solid var(--line); border-radius: 12px;
+  background: #FFFBF2; padding: 10px 12px; font: inherit; font-size: 14px; color: var(--text); outline: none; }
+.chk { display: block; margin: 8px 2px; font-size: 14px; color: var(--soft); cursor: pointer; }
+.row { display: flex; justify-content: flex-end; gap: 8px; }
+
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30;
+  background: var(--text); color: #F7F2EA; padding: 10px 20px; border-radius: 20px; font-size: 14px; }
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--soft); font-size: 18px; z-index: 40; }
