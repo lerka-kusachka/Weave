@@ -1,4 +1,5 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+﻿
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,32 +10,20 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Fonts\ArchitectsDaughter-Regular.ttf" />
-    <None Remove="Fonts\Moderustic-VariableFont_wght.ttf" />
-    <None Remove="images\lupa.png" />
-    <None Remove="images\open-book2.png" />
-    <None Remove="images\pencil 1.png" />
-    <None Remove="images\shelf 1.png" />
-    <None Remove="images\sorting-order 1.png" />
-    <None Remove="images\sticky-note 1.png" />
-    <None Remove="images\стрелочка.png" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <PackageReference Include="VersOne.Epub" Version="3.3.*" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Fonts\ArchitectsDaughter-Regular.ttf" />
-    <Resource Include="Fonts\Moderustic-VariableFont_wght.ttf" />
-    <Resource Include="images\lupa.png" />
-    <Resource Include="images\open-book2.png" />
-    <Resource Include="images\pencil 1.png" />
-    <Resource Include="images\shelf 1.png" />
-    <Resource Include="images\sorting-order 1.png" />
-    <Resource Include="images\sticky-note 1.png" />
-    <Resource Include="images\стрелочка.png" />
+    <Resource Include="Fonts\**\*" />
+    <Resource Include="images\**\*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Reader\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

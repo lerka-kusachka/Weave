@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Weave.Controls"
+        xmlns:views="clr-namespace:Weave.Views"
         Title="Weave — Электронная библиотека"
         WindowStartupLocation="CenterScreen"
         WindowState="Maximized"
@@ -78,7 +79,7 @@
                 </Popup>
 
                 <!-- ПОИСК КНИГ -->
-                <Border Grid.Column="2" Height="60" Margin="24,0,0,0"
+                <Border x:Name="SearchBorder" Grid.Column="2" Height="60" Margin="24,0,0,0"
                         Background="#ECE1D2" CornerRadius="30" Padding="24,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -102,12 +103,23 @@
                 </Border>
 
                 <!-- ДОБАВИТЬ КНИГУ: ширина по содержимому, слева и справа одинаковые отступы -->
-                <Button Grid.Column="4" Margin="0,0,39,0" Style="{StaticResource DarkPillButton}"
+                <Button x:Name="AddBookButton" Grid.Column="4" Margin="0,0,39,0" Style="{StaticResource DarkPillButton}"
                         Click="AddBook_Click">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="M7,0 V14 M0,7 H14" Stroke="#F7F2EA" StrokeThickness="2.2"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
                         <TextBlock Text="Добавить книгу" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- ЭКСПОРТ В ФАЙЛ: показывается вместо «Добавить книгу» в разделе «Заметки и цитаты» -->
+                <Button x:Name="ExportButton" Grid.Column="4" Margin="0,0,39,0" Style="{StaticResource DarkPillButton}"
+                        Visibility="Collapsed" Click="ExportNotes_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Экспорт в файл" VerticalAlignment="Center"/>
+                        <Path Data="M8,11 V1.5 M4,5 L8,1 L12,5 M1.5,10 V14.5 H14.5 V10" Stroke="#F7F2EA" StrokeThickness="2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Margin="14,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
@@ -309,7 +321,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Width="208" Margin="0,0,56,36">
-                                <controls:BookCover Width="208" Height="277"
+                                <controls:BookCover Width="208" Height="277" Cursor="Hand"
+                                                    Tag="{Binding Id}" MouseLeftButtonUp="BookCover_Click"
                                                     Title="{Binding Title}" Author="{Binding Author}"
                                                     Fill="{Binding Fill}" ImageSource="{Binding Cover}"/>
 
@@ -342,10 +355,12 @@
                        Foreground="#7A6652" HorizontalAlignment="Center" VerticalAlignment="Center"
                        IsHitTestVisible="False"/>
 
-            <!-- Пока раздел не готов -->
-            <TextBlock x:Name="NotesStub" Visibility="Collapsed" TextAlignment="Center" FontSize="18"
-                       Foreground="#7A6652" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsHitTestVisible="False" Text="Раздел «Заметки и цитаты» появится позже"/>
+            <!-- ЭКРАН 4: ЗАМЕТКИ И ЦИТАТЫ -->
+            <views:NotesView x:Name="NotesScreen" Visibility="Collapsed"/>
         </Grid>
+
+        <!-- ЭКРАН 3: ОКНО ЧТЕНИЯ. Лежит поверх библиотеки и открывается щелчком по обложке книги. -->
+        <views:ReaderView x:Name="ReaderScreen" Grid.RowSpan="2" Grid.ColumnSpan="2"
+                  Visibility="Collapsed" Panel.ZIndex="10"/>
     </Grid>
 </Window>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Weave Reader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <div id="stage">
+    <button id="prev" class="nav" title="Назад (←)" aria-label="Назад">&#8249;</button>
+    <div id="viewer"></div>
+    <button id="next" class="nav" title="Вперёд (→)" aria-label="Вперёд">&#8250;</button>
+  </div>
+
+  <!-- Меню у выделенного текста: цвет маркера, «Заметка», «В цитаты» -->
+  <div id="selmenu" hidden>
+    <div id="selmain">
+      <div id="colors">
+        <button class="dot on" data-color="yellow" title="Жёлтый"></button>
+        <button class="dot" data-color="green"  title="Зелёный"></button>
+        <button class="dot" data-color="blue"   title="Синий"></button>
+        <button class="dot" data-color="pink"   title="Розовый"></button>
+      </div>
+      <button id="btnNote"  class="act">Заметка</button>
+      <button id="btnQuote" class="act">В цитаты</button>
+    </div>
+    <div id="noteform" hidden>
+      <textarea id="noteText" rows="3" placeholder="Ваша заметка (можно оставить пустой)"></textarea>
+      <label class="chk"><input type="checkbox" id="noteQuote"> Добавить в цитаты</label>
+      <div class="row">
+        <button id="noteCancel" class="act ghost">Отмена</button>
+        <button id="noteSave"   class="act dark">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+  <div id="loading">Открываем книгу…</div>
+
+  <script src="jszip.min.js"></script>
+  <script src="epub.min.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>

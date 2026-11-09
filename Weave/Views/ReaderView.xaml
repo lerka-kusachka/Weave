@@ -1,0 +1,169 @@
+<UserControl x:Class="Weave.Views.ReaderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             FontFamily="{StaticResource UiFont}" Background="#F7F2EA"
+             PreviewKeyDown="Reader_PreviewKeyDown">
+
+    <UserControl.Resources>
+        <!-- Строка боковой панели (оглавление и результаты поиска). Выбранная строка = текущая глава. -->
+        <Style x:Key="SideItem" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" CornerRadius="14" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E6DACB"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#D9C3A5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="80"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="52"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="309"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ ВЕРХНЯЯ ПАНЕЛЬ ============ -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#F7F2EA" BorderBrush="#E6DFD5" BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Назад в библиотеку -->
+                <Button Grid.Column="0" Margin="39,0,0,0" Style="{StaticResource SecondaryButton}"
+                        Click="Back_Click" Focusable="False">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M8,1 L1.5,8 L8,15 M2,8 H19" Stroke="#524334" StrokeThickness="2.2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              VerticalAlignment="Center"/>
+                        <TextBlock Text="Библиотека" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Название и автор -->
+                <StackPanel Grid.Column="1" Margin="28,0,28,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="BookTitleText" FontSize="18" FontWeight="SemiBold" Foreground="#524334"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="BookAuthorText" FontSize="14" Foreground="#7A6652"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <!-- Поиск по книге (Ctrl + F) -->
+                <Border Grid.Column="2" Width="340" Height="52" Margin="0,0,39,0"
+                        Background="#ECE1D2" CornerRadius="26" Padding="22,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Data="{StaticResource IconSearch}" Fill="#524334" Width="24" Height="24"
+                              Stretch="Uniform" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" x:Name="SearchBox" Margin="12,0,0,0"
+                                 Foreground="#524334" CaretBrush="#524334" FontSize="16" Background="Transparent"
+                                 BorderThickness="0" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                 TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown"/>
+                        <TextBlock Grid.Column="1" x:Name="SearchPlaceholder" Text="Поиск по книге (Ctrl + F)"
+                                   FontSize="16" Foreground="#524334" Opacity="0.75" Margin="14,0,0,0"
+                                   VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ============ БОКОВАЯ ПАНЕЛЬ: оглавление / результаты поиска ============ -->
+        <Border Grid.Row="1" Grid.Column="0" Background="#EFE7DC" BorderBrush="#E6DFD5" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="24,22,14,8">
+                    <TextBlock x:Name="SideTitle" Text="Оглавление" FontSize="20" Foreground="#524334"
+                               VerticalAlignment="Center"/>
+                    <Button x:Name="CloseSearchButton" Content="✕" Visibility="Collapsed" Width="34" Height="34"
+                            HorizontalAlignment="Right" Style="{StaticResource DotsButton}"
+                            ToolTip="Закрыть поиск" Click="CloseSearch_Click"/>
+                </Grid>
+
+                <TextBlock Grid.Row="1" x:Name="SideInfo" Visibility="Collapsed" Margin="24,0,16,10"
+                           FontSize="14" Foreground="#7A6652" TextWrapping="Wrap"/>
+
+                <!-- Оглавление -->
+                <ListBox Grid.Row="2" x:Name="TocList" Background="Transparent" BorderThickness="0"
+                         Margin="12,0,10,12" ItemContainerStyle="{StaticResource SideItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Background="Transparent" Tag="{Binding Href}" MouseLeftButtonUp="TocItem_Click">
+                                <TextBlock Text="{Binding Label}" Margin="{Binding Indent}" FontSize="15"
+                                           Foreground="#524334" TextWrapping="Wrap"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Результаты поиска -->
+                <ListBox Grid.Row="2" x:Name="SearchList" Visibility="Collapsed" Background="Transparent"
+                         BorderThickness="0" Margin="12,0,10,12" ItemContainerStyle="{StaticResource SideItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Background="Transparent" Tag="{Binding Cfi}" MouseLeftButtonUp="SearchHit_Click">
+                                <TextBlock Text="{Binding Excerpt}" Margin="12,9" FontSize="14" Foreground="#524334"
+                                           TextWrapping="Wrap" MaxHeight="76" TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- ============ ТЕКСТ КНИГИ ============ -->
+        <wv2:WebView2 Grid.Row="1" Grid.Column="1" x:Name="Web"/>
+
+        <!-- ============ НИЖНЯЯ ПАНЕЛЬ: прогресс чтения ============ -->
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="#F7F2EA" BorderBrush="#E6DFD5" BorderThickness="0,1,0,0">
+            <Grid Margin="39,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ProgressBar x:Name="ReadProgress" Style="{StaticResource ThinProgress}" Minimum="0" Maximum="100"
+                             VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" x:Name="ProgressText" Margin="20,0,0,0" FontSize="14"
+                           Foreground="#7A6652" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
