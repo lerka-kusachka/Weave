@@ -1,18 +1,31 @@
-﻿
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+
+    <!-- White-list sources. Prevents duplicate class and XAML compilation when
+         a previous project copy has accidentally been extracted inside Weave/. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <PackageReference Include="VersOne.Epub" Version="3.3.*" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
+  </ItemGroup>
+
+  <!-- Explicit locations stop SDK globs from compiling duplicate classes
+       from a nested backup/Weave project or its generated obj files. -->
+  <ItemGroup>
+    <Compile Include="App.xaml.cs;MainWindow.xaml.cs;AssemblyInfo.cs" />
+    <Compile Include="Controls\*.cs;Data\*.cs;Dialogs\*.cs;Services\*.cs;ViewModels\*.cs;Views\*.cs" />
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="MainWindow.xaml;Controls\*.xaml;Dialogs\*.xaml;Views\*.xaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,5 +38,4 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
-
 </Project>

@@ -31,7 +31,6 @@ public partial class NotesView : UserControl
         InitializeComponent();
         _books = new BookRepository(App.Db);
         _highlights = new HighlightRepository(App.Db);
-        UpdateTabs();
     }
 
     // ============ ДАННЫЕ ============
@@ -69,7 +68,6 @@ public partial class NotesView : UserControl
             _ => _all.ToList()
         };
         NotesList.ItemsSource = _shown;
-        UpdateTabs();
 
         EmptyText.Text = _shown.Count > 0
             ? ""
@@ -80,20 +78,12 @@ public partial class NotesView : UserControl
 
     // ============ ВКЛАДКИ ============
 
-    private void UpdateTabs()
+    /// Переключатель «Все / Заметки / Цитаты» находится в верхней панели окна и вызывает этот метод.
+    /// name: "All", "Notes" или "Quotes".
+    public void SetFilter(string name)
     {
-        SetTab(TabAll, _tab == Tab.All);
-        SetTab(TabNotes, _tab == Tab.Notes);
-        SetTab(TabQuotes, _tab == Tab.Quotes);
-    }
-
-    private void SetTab(Button button, bool active) =>
-        button.Style = (Style)FindResource(active ? "DarkPillButton" : "PillButton");
-
-    private void Tab_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string name }) return;
-        _tab = Enum.Parse<Tab>(name);
+        if (!Enum.TryParse<Tab>(name, out var tab)) return;
+        _tab = tab;
         ApplyFilter();
     }
 
@@ -116,7 +106,7 @@ public partial class NotesView : UserControl
         var answer = MessageBox.Show(Window.GetWindow(this),
             "Удалить эту запись?\n\nОна пропадёт из раздела и перестанет подсвечиваться в тексте книги. " +
             "Сама книга не изменится.",
-            "Weave", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            "Удаление записи", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
         try
@@ -136,7 +126,7 @@ public partial class NotesView : UserControl
 
     // ============ ЭКСПОРТ ============
 
-    /// Кнопка «Экспорт в файл» в верхней панели: выгружает то, что показано на вкладке, в Markdown, TXT или JSON.
+    /// Кнопка «Экспорт в файл»: Word и TXT для читателя, Markdown/JSON — для совместимости.
     public void Export()
     {
         var owner = Window.GetWindow(this);
@@ -151,9 +141,9 @@ public partial class NotesView : UserControl
         var dialog = new SaveFileDialog
         {
             Title = "Экспорт заметок и цитат",
-            Filter = "Markdown (*.md)|*.md|Текстовый файл (*.txt)|*.txt|JSON (*.json)|*.json",
+            Filter = "Документ Word (*.docx)|*.docx|Текстовый файл (*.txt)|*.txt|Markdown (*.md)|*.md|JSON (*.json)|*.json",
             FilterIndex = 1,
-            DefaultExt = ".md",
+            DefaultExt = ".docx",
             AddExtension = true,
             OverwritePrompt = true,
             FileName = _tab switch
@@ -167,11 +157,18 @@ public partial class NotesView : UserControl
 
         try
         {
-            NotesExportService.Save(dialog.FileName, _shown);
+            var heading = _tab switch
+            {
+                Tab.Notes => "Заметки",
+                Tab.Quotes => "Цитаты",
+                _ => "Заметки и цитаты"
+            };
+            NotesExportService.Save(dialog.FileName, _shown, heading);
             MessageBox.Show(owner, $"Готово. Записей выгружено: {_shown.Count}.\n\n{dialog.FileName}",
                 "Weave", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
+            or System.Xml.XmlException or ArgumentException)
         {
             MessageBox.Show(owner, "Не удалось сохранить файл.\n\n" + ex.Message,
                 "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);

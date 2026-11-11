@@ -4,15 +4,59 @@
   'use strict';
 
   const COLORS = { yellow: '#F2D45C', green: '#8DC891', blue: '#7DB4E0', pink: '#EE9DBB' };
+  const PAGE_BG = '#FFFFFF';          // цвет «листа» книги (тот же, что --page в reader.css)
+  const FONT_MIN = 14, FONT_MAX = 30, FONT_DEFAULT = 18;
+  // epub.js имеет порог двухстраничного вида по умолчанию 800 CSS-пикселей.
+  // В небольшом окне окно чтения уже этого порога. Разрешаем разворот в любой ширине.
+  const MIN_SPREAD_WIDTH = 1;
+
+  // Настройки читателя (размер шрифта и режим страницы) запоминаются между запусками
+  function loadPref(key, fallback) {
+    try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function savePref(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (e) { /* не критично */ }
+  }
+  let fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, parseInt(loadPref('weave.fontSize', FONT_DEFAULT), 10) || FONT_DEFAULT));
+  let spread = loadPref('weave.spread', 'none') === 'always' ? 'always' : 'none';
 
   let book = null;
   let rendition = null;
   let locationsReady = false;
+  const LOCATIONS_CHARACTERS = 1600;  // keep old location numbering stable
+  const LOCATIONS_CACHE_PREFIX = 'weave.locations.epub.v1.1600.';
+
+  // Numbered locations in EPUB are text positions, not physical printed pages.
+  // Cache them by SHA-256 of the actual EPUB; changing the book invalidates the cache.
+  function restoreLocations(cacheKey, targetBook) {
+    if (!cacheKey) return false;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (!cached) return false;
+      const positions = JSON.parse(cached);
+      if (!Array.isArray(positions) || positions.length === 0 ||
+          !positions.every((v) => typeof v === 'string' && v.startsWith('epubcfi('))) {
+        localStorage.removeItem(cacheKey);
+        return false;
+      }
+      targetBook.locations.load(positions);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function cacheLocations(cacheKey, targetBook) {
+    if (!cacheKey) return;
+    try {
+      const data = targetBook.locations.save();
+      // Don't exhaust browser localStorage quota for very large EPUBs.
+      if (data.length < 2500000) localStorage.setItem(cacheKey, data);
+    } catch (e) { /* Quota exceeded or storage unavailable: reader still works. */ }
+  }
   let flatToc = [];            // оглавление списком: { label, href, base, level }
   let searchMarks = [];        // CFI временных отметок поиска
   let pending = null;          // выделение, которое сейчас обрабатывает меню: { cfi, text, contents }
   let color = 'yellow';        // выбранный в меню цвет
-  let lastWheel = 0;
+  let explicitAnchor = null;   // точное начало записи, открытой из заметок/цитат
 
   const $ = (id) => document.getElementById(id);
   const post = (msg) => window.chrome.webview.postMessage(msg);
@@ -29,6 +73,8 @@
       case 'goto-cfi':   gotoCfi(m.cfi, m.mark); break;
       case 'search':     search(m.query); break;
       case 'clear-search': clearSearchMarks(); break;
+      case 'font':       changeFont(m.delta); break;
+      case 'spread':     setSpread(m.value); break;
       case 'highlight-saved':
         addMark(m.cfi, m.color);
         closeMenu(true);
@@ -45,43 +91,87 @@
   });
 
   // ===================== ОТКРЫТИЕ КНИГИ =====================
+  // Сохраняем в базе полный CFI выделения. Для перемещения используем его НАЧАЛО,
+  // чтобы режим одной/двух страниц не смещал переход к цитате.
+  // Для CFI-точек (закладки) возвращаем значение без изменений.
+  function startOfCfi(cfi) {
+    if (typeof cfi !== 'string' || !cfi.startsWith('epubcfi(')) return cfi;
+    const body = cfi.slice(8, -1);
+    if (!cfi.endsWith(')')) return cfi;
+    const commas = [];
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] === ',') {
+        let escapes = 0;
+        for (let j = i - 1; j >= 0 && body[j] === '^'; j--) escapes++;
+        if (escapes % 2 === 0) commas.push(i);
+      }
+    }
+    if (commas.length !== 2) return cfi;
+    return 'epubcfi(' + body.slice(0, commas[0]) + body.slice(commas[0] + 1, commas[1]) + ')';
+  }
+
+  async function showAtCfi(cfi) {
+    const start = startOfCfi(cfi);
+    if (!cfi) return rendition.display();
+    try { return await rendition.display(start); }
+    catch (err) {
+      if (start !== cfi) return rendition.display(cfi);
+      throw err;
+    }
+  }
+
   async function openBook(m) {
     try {
+      storedMarks.clear();
+      clearTimeout(resizeTimer);
+      clearTimeout(highlightTimer);
+      locationsReady = false;
+      explicitAnchor = m.jumpToNote && m.cfi ? startOfCfi(m.cfi) : null;
       const resp = await fetch(m.url);
       if (!resp.ok) throw new Error('Не удалось прочитать файл книги.');
       const data = await resp.arrayBuffer();
 
       book = ePub(data);
       await book.ready;
+      const openedBook = book;
+      const locationCacheKey = m.fileHash
+        ? LOCATIONS_CACHE_PREFIX + String(m.fileHash) : null;
+      locationsReady = restoreLocations(locationCacheKey, openedBook);
 
+      document.body.classList.toggle('two', spread === 'always');
       rendition = book.renderTo('viewer', {
-        width: '100%', height: '100%', flow: 'paginated', spread: 'none'
+        width: '100%', height: '100%', flow: 'paginated', spread: spread,
+        minSpreadWidth: MIN_SPREAD_WIDTH
       });
 
-      // Оформление страницы (тема одна, размер шрифта фиксированный)
+      // Оформление страницы (тема одна). Размер шрифта задаётся отдельно кнопками A- / A+.
       rendition.themes.default({
-        html: { background: '#FBF7F0 !important' },
+        html: { background: PAGE_BG + ' !important' },
         body: {
           color: '#3B2F22 !important',
           'font-family': 'Georgia, "Times New Roman", serif !important',
-          'font-size': '20px !important',
           'line-height': '1.65 !important',
           padding: '0 14px !important'
         },
         img: { 'max-width': '100% !important', height: 'auto !important' },
         '::selection': { background: '#E3D0AE' }
       });
+      rendition.themes.override('font-size', fontSize + 'px', true);
 
-      // Клавиши, колесо и клики внутри страницы книги (это отдельный iframe)
+      // Клавиши и клики внутри страницы книги (это отдельный iframe).
+      // Колесо мыши не листает книгу и не прокручивает страницы EPUB.
       rendition.hooks.content.register((contents) => {
         const doc = contents.document;
         doc.addEventListener('keydown', onKey);
-        doc.addEventListener('wheel', onWheel, { passive: true });
+        doc.addEventListener('wheel', blockBookWheel, { capture: true, passive: false });
         doc.addEventListener('mousedown', () => closeMenu(false));
       });
 
       rendition.on('relocated', onRelocated);
       rendition.on('selected', onSelected);
+      // После подгрузки главы/восстановления разворота подсветка должна
+      // рассчитываться по тексту новой верстки, а не старым пикселям.
+      rendition.on('rendered', scheduleMarks);
 
       // Сохранённые выделения подсвечиваются при каждом показе главы
       (m.highlights || []).forEach((h) => addMark(h.cfi, h.color));
@@ -89,20 +179,28 @@
       sendToc();
 
       try {
-        await rendition.display(m.cfi || undefined);
+        await showAtCfi(m.cfi);
       } catch (err) {
         await rendition.display(); // позиция устарела или повреждена: открываем с начала
       }
 
       $('loading').hidden = true;
       post({ type: 'opened' });
+      post({ type: 'prefs', spread: spread, fontSize: fontSize });
 
-      // Постраничная нумерация считается в фоне, чтение от этого не блокируется
-      book.locations.generate(1600).then(() => {
-        locationsReady = true;
-        const loc = rendition.currentLocation();
-        if (loc && loc.start) onRelocated(loc);
-      }).catch(() => { /* останется приблизительный расчёт */ });
+      // Для этой книги повторно используем ранее рассчитанную нумерацию.
+      // epub.js по умолчанию искусственно ждёт 100 мс после КАЖДОЙ главы,
+      // что для длинных книг превращалось в десятки секунд ожидания.
+      if (!locationsReady) {
+        openedBook.locations.pause = 0;
+        openedBook.locations.generate(LOCATIONS_CHARACTERS).then(() => {
+          if (book !== openedBook) return;
+          locationsReady = true;
+          cacheLocations(locationCacheKey, openedBook);
+          const loc = rendition && rendition.currentLocation();
+          if (loc && loc.start) onRelocated(loc);
+        }).catch(() => { /* номер главы остаётся доступен */ });
+      }
 
     } catch (err) {
       post({ type: 'error', message: String((err && err.message) || err) });
@@ -164,6 +262,8 @@
     $('prev').disabled = !!loc.atStart;
     $('next').disabled = !!loc.atEnd;
 
+
+
     post({
       type: 'relocated',
       cfi: cfi,
@@ -172,13 +272,101 @@
       percent: Math.min(100, Math.max(0, percent)),
       page: page,
       total: total,
+      chapterPage: loc.start.displayed ? loc.start.displayed.page : null,
       exact: locationsReady || !!loc.atEnd
     });
   }
 
+  // ===================== РАЗМЕР ШРИФТА И РЕЖИМ СТРАНИЦЫ =====================
+  function currentCfi() {
+    try {
+      const loc = rendition && rendition.currentLocation();
+      return loc && loc.start ? loc.start.cfi : null;
+    } catch (e) { return null; }
+  }
+
+  // При изменении размеров WebView2 epub.js должен только перепагинировать текст.
+  // Раньше здесь после resize запускался display(currentCfi()) — асинхронное
+  // повторное открытие старой позиции. При максимизации оно могло "перепрыгнуть"
+  // на другой разворот и сбить отображение сохранённого фрагмента.
+  let resizeTimer = 0;
+  let highlightTimer = 0;
+  const storedMarks = new Map();
+
+  // Диапазоны CFI хранятся неизменными; при перепагинации пересоздаём ТОЛЬКО
+  // геометрию подсветки. Иначе SVG-маска остаётся в координатах старой страницы.
+  function repaintMarks() {
+    if (!rendition) return;
+    for (const [cfi, shade] of storedMarks) {
+      try { rendition.annotations.remove(cfi, 'highlight'); } catch (e) { /* ignore */ }
+      createMark(cfi, shade);
+    }
+  }
+  function scheduleMarks() {
+    clearTimeout(highlightTimer);
+    highlightTimer = setTimeout(repaintMarks, 180);
+  }
+  let anchorRestoreTimer = 0;
+  function reflow() {
+    if (!rendition) return;
+    const v = $('viewer');
+    if (!v || v.clientWidth < 80 || v.clientHeight < 80) return;
+    // При смене размеров не берём rendition.currentLocation().start.cfi:
+    // это НАЧАЛО СТРАНИЦЫ, а не цитаты. После перепагинации оно меняется.
+    const target = explicitAnchor;
+    try { rendition.resize(v.clientWidth, v.clientHeight); }
+    catch (e) { /* rendition ещё загружается */ }
+    if (target) {
+      clearTimeout(anchorRestoreTimer);
+      anchorRestoreTimer = setTimeout(() => {
+        if (rendition && explicitAnchor === target)
+          rendition.display(target).catch(() => { /* останемся на показанной странице */ });
+      }, 100);
+    }
+    scheduleMarks();
+  }
+  function scheduleReflow() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(reflow, 160);
+  }
+  window.addEventListener('resize', scheduleReflow);
+  // Changing mode alters #viewer width without changing the window itself.
+  // A ResizeObserver is necessary so epub.js never keeps stale column widths.
+  const viewerElement = $('viewer');
+  if (typeof ResizeObserver !== 'undefined') {
+    let lastViewerSize = '';
+    new ResizeObserver((entries) => {
+      const box = entries[0] && entries[0].contentRect;
+      if (!box) return;
+      const size = Math.round(box.width) + 'x' + Math.round(box.height);
+      if (size !== lastViewerSize) { lastViewerSize = size; scheduleReflow(); }
+    }).observe(viewerElement);
+  }
+
+  function changeFont(delta) {
+    const next = Math.min(FONT_MAX, Math.max(FONT_MIN, fontSize + (Number(delta) || 0)));
+    if (next === fontSize) { toast('Размер шрифта: ' + fontSize); return; }
+    fontSize = next;
+    savePref('weave.fontSize', fontSize);
+    if (!rendition) return;
+    rendition.themes.override('font-size', fontSize + 'px', true);
+    scheduleReflow();
+    toast('Размер шрифта: ' + fontSize);
+  }
+
+  function setSpread(mode) {
+    spread = mode === 'always' ? 'always' : 'none';
+    savePref('weave.spread', spread);
+    document.body.classList.toggle('two', spread === 'always');
+    post({ type: 'prefs', spread: spread, fontSize: fontSize });
+    if (!rendition) return;
+    rendition.spread(spread, MIN_SPREAD_WIDTH);
+    scheduleReflow();
+  }
+
   // ===================== ЛИСТАНИЕ =====================
-  function next() { if (rendition) rendition.next(); }
-  function prev() { if (rendition) rendition.prev(); }
+  function next() { explicitAnchor = null; clearTimeout(anchorRestoreTimer); if (rendition) rendition.next(); }
+  function prev() { explicitAnchor = null; clearTimeout(anchorRestoreTimer); if (rendition) rendition.prev(); }
 
   $('next').addEventListener('click', next);
   $('prev').addEventListener('click', prev);
@@ -198,16 +386,18 @@
   }
   window.addEventListener('keydown', onKey);
 
-  function onWheel(e) {
-    const now = Date.now();
-    if (now - lastWheel < 350) return;   // одно «колесо» = одна страница
-    lastWheel = now;
-    if (e.deltaY > 0) next(); else if (e.deltaY < 0) prev();
+  // Прокрутка колёсиком не управляет страницами книги.
+  // Исключение — поле ввода заметки: в нём можно прокручивать длинный текст.
+  function blockBookWheel(e) {
+    const element = e.target;
+    if (element && typeof element.closest === 'function' && element.closest('#noteform')) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
   }
-  window.addEventListener('wheel', onWheel, { passive: true });
+  window.addEventListener('wheel', blockBookWheel, { capture: true, passive: false });
 
   // ===================== ВЫДЕЛЕНИЯ =====================
-  function addMark(cfi, colorName) {
+  function createMark(cfi, colorName) {
     if (!rendition || !cfi) return;
     try {
       rendition.annotations.highlight(cfi, {}, null, 'hl-' + colorName, {
@@ -215,7 +405,12 @@
         'fill-opacity': '0.45',
         'mix-blend-mode': 'multiply'
       });
-    } catch (err) { /* битый CFI: пропускаем, остальные выделения не страдают */ }
+    } catch (err) { /* битый CFI: остальные подсветки остаются */ }
+  }
+  function addMark(cfi, colorName) {
+    if (!cfi) return;
+    storedMarks.set(cfi, colorName);
+    createMark(cfi, colorName);
   }
 
   function onSelected(cfiRange, contents) {
@@ -227,23 +422,45 @@
     const r = range.getBoundingClientRect();
     const f = contents.document.defaultView.frameElement.getBoundingClientRect();
     pending = { cfi: cfiRange, text: text, contents: contents };
-    openMenu(f.left + r.left + r.width / 2, f.top + r.bottom + 10);
+    openMenu(f.left + r.left + r.width / 2, f.top + r.top, f.top + r.bottom);
   }
 
-  function openMenu(x, y) {
+  // Запоминаем обе границы выделения, чтобы форма всегда целиком помещалась на экране.
+  let menuAnchor = null;
+
+  function placeMenu() {
     const menu = $('selmenu');
+    if (menu.hidden || !menuAnchor) return;
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const usableHeight = Math.max(0, viewportHeight - 16);
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, menuAnchor.x - w / 2));
+    const below = menuAnchor.bottom + 10;
+    const above = menuAnchor.top - h - 10;
+    let top;
+    if (below + h <= viewportHeight - 8) top = below;
+    else if (above >= 8) top = above;
+    else top = Math.max(8, Math.min(viewportHeight - h - 8, below));
+    menu.style.left = left + 'px';
+    menu.style.top = Math.min(top, Math.max(8, usableHeight - h + 8)) + 'px';
+  }
+
+  function openMenu(x, top, bottom) {
+    menuAnchor = { x, top, bottom };
+    const menu = $('selmenu');
+    menu.classList.remove('form');
     $('noteform').hidden = true;
     $('selmain').hidden = false;
     menu.hidden = false;
-    const w = menu.offsetWidth, h = menu.offsetHeight;
-    menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + 'px';
-    let top = y;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, y - h - 40); // не помещается снизу: показываем выше
-    menu.style.top = top + 'px';
+    placeMenu();
   }
+
+  window.addEventListener('resize', placeMenu);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', placeMenu);
 
   function closeMenu(clearSelection) {
     $('selmenu').hidden = true;
+    $('selmenu').classList.remove('form');
     $('noteform').hidden = true;
     $('noteText').value = '';
     $('noteQuote').checked = false;
@@ -251,6 +468,7 @@
       try { pending.contents.window.getSelection().removeAllRanges(); } catch (e) { /* ignore */ }
     }
     if (clearSelection) pending = null;
+    menuAnchor = null;
   }
 
   // Клики в меню не должны снимать выделение в тексте
@@ -265,12 +483,58 @@
 
   $('btnNote').addEventListener('click', () => {
     $('selmain').hidden = true;
+    $('selmenu').classList.add('form');
     $('noteform').hidden = false;
+    placeMenu(); // меню выросло: пересчитываем позицию до показа клавиатуры/курсора
     $('noteText').focus();
   });
   $('noteCancel').addEventListener('click', () => closeMenu(true));
   $('noteSave').addEventListener('click', () => save($('noteText').value.trim(), $('noteQuote').checked));
   $('btnQuote').addEventListener('click', () => save('', true));
+
+  // ===================== СМАЙЛИКИ В ЗАМЕТКЕ =====================
+  // Набрали «<3» или «:)» — текст сам превращается в сердечко или смайлик.
+  // Эмодзи записаны кодами, чтобы файл не зависел от кодировки.
+  const HEART = [
+    ['</3', '\u{1F494}'],        // разбитое сердце
+    ['<3',  '\u2764\uFE0F']     // сердце
+  ];
+  const FACES = [
+    [':-)', '\u{1F642}'], [':)', '\u{1F642}'], ['(:', '\u{1F642}'],
+    [':-(', '\u{1F641}'], [':(', '\u{1F641}'],
+    [';-)', '\u{1F609}'], [';)', '\u{1F609}'],
+    [':-D', '\u{1F603}'], [':D', '\u{1F603}'],
+    ['xD', '\u{1F606}'], ['XD', '\u{1F606}'],
+    [':-P', '\u{1F61B}'], [':P', '\u{1F61B}'], [':p', '\u{1F61B}'],
+    [':-O', '\u{1F62E}'], [':O', '\u{1F62E}'], [':o', '\u{1F62E}'],
+    [":'(", '\u{1F622}'],
+    [':*', '\u{1F618}'],
+    ['B)', '\u{1F60E}'], ['8)', '\u{1F60E}'],
+    [':|', '\u{1F610}']
+  ];
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const byLength = (a, b) => b[0].length - a[0].length;
+  const HEART_MAP = new Map(HEART);
+  const FACE_MAP = new Map(FACES);
+  // Сердечко заменяем где угодно, смайлики только после пробела или в начале строки (чтобы «Note:Detail» не менялось)
+  const HEART_RE = new RegExp('(' + HEART.slice().sort(byLength).map((p) => escapeRe(p[0])).join('|') + ')$');
+  const FACE_RE = new RegExp('(^|\\s)(' + FACES.slice().sort(byLength).map((p) => escapeRe(p[0])).join('|') + ')$');
+
+  $('noteText').addEventListener('input', (e) => {
+    const ta = e.target;
+    if (e.isComposing || ta.selectionStart !== ta.selectionEnd) return;
+    const pos = ta.selectionStart;
+    const before = ta.value.slice(0, pos);
+
+    let token = null, emoji = null, start = 0;
+    let m = HEART_RE.exec(before);
+    if (m) {
+      token = m[1]; emoji = HEART_MAP.get(token); start = pos - token.length;
+    } else if ((m = FACE_RE.exec(before))) {
+      token = m[2]; emoji = FACE_MAP.get(token); start = pos - token.length;
+    }
+    if (emoji) ta.setRangeText(emoji, start, pos, 'end');
+  });
 
   function save(note, isQuote) {
     if (!pending) return;
@@ -318,7 +582,8 @@
 
   async function gotoCfi(cfi, mark) {
     if (!rendition || !cfi) return;
-    await safeDisplay(cfi);
+    explicitAnchor = startOfCfi(cfi);
+    await showAtCfi(cfi).catch(() => toast('Не удалось перейти к этому месту'));
     if (mark) {
       clearSearchMarks();
       try {
@@ -331,6 +596,8 @@
   }
 
   async function safeDisplay(target) {
+    explicitAnchor = null;
+    clearTimeout(anchorRestoreTimer);
     try { await rendition.display(target); } catch (e) { toast('Не удалось перейти к этому месту'); }
   }
 

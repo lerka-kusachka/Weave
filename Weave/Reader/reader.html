@@ -4,16 +4,21 @@
 <meta charset="utf-8">
 <title>Weave Reader</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="reader.css?v=reader-layout-20261111-9">
 </head>
 <body>
   <div id="stage">
-    <button id="prev" class="nav" title="Назад (←)" aria-label="Назад">&#8249;</button>
+    <button id="prev" class="nav" title="Назад (←)" aria-label="Назад">
+      <svg viewBox="0 0 16 30" aria-hidden="true"><polyline points="13,2 3,15 13,28"/></svg>
+    </button>
     <div id="viewer"></div>
-    <button id="next" class="nav" title="Вперёд (→)" aria-label="Вперёд">&#8250;</button>
+    <button id="next" class="nav" title="Вперёд (→)" aria-label="Вперёд">
+      <svg viewBox="0 0 16 30" aria-hidden="true"><polyline points="3,2 13,15 3,28"/></svg>
+    </button>
   </div>
 
   <!-- Меню у выделенного текста: цвет маркера, «Заметка», «В цитаты» -->
+
   <div id="selmenu" hidden>
     <div id="selmain">
       <div id="colors">
@@ -40,6 +45,6 @@
 
   <script src="jszip.min.js"></script>
   <script src="epub.min.js"></script>
-  <script src="reader.js"></script>
+  <script src="reader.js?v=reader-layout-20261111-9"></script>
 </body>
 </html>

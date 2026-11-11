@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Weave.Controls.BookCover"
+<UserControl x:Class="Weave.Controls.BookCover"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
@@ -18,8 +18,22 @@
             </Grid>
         </Border>
 
-        <!-- Настоящая обложка из книги поверх заглушки (если есть) -->
-        <Image Source="{Binding ImageSource, ElementName=Root}" Stretch="UniformToFill"
-               RenderOptions.BitmapScalingMode="HighQuality"/>
+        <!-- Настоящая обложка из книги поверх заглушки (если есть).
+             Uniform показывает картинку целиком, ничего не обрезая; свободные поля сливаются с фоном библиотеки. -->
+        <Border CornerRadius="2" Background="#F7F2EA">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ImageSource, ElementName=Root}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Image Source="{Binding ImageSource, ElementName=Root}" Stretch="Uniform"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Border>
     </Grid>
 </UserControl>

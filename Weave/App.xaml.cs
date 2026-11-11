@@ -2,6 +2,7 @@
 using System.Windows;
 using Microsoft.Data.Sqlite;
 using Weave.Data;
+using Weave.Services;
 
 namespace Weave;
 
@@ -13,11 +14,22 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Одинаковый вид заголовка у всех окон: без стандартного значка, в цвет интерфейса
+        WindowStyler.Register();
+
         // Страховка: любая непойманная ошибка показывает сообщение, а не роняет программу.
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show("Произошла непредвиденная ошибка:\n\n" + args.Exception.Message,
-                "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);
+            var text = "Произошла непредвиденная ошибка:\n\n" + args.Exception.Message;
+            try
+            {
+                MessageBox.Show(text, "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception)
+            {
+                // Если не получилось показать своё окно, показываем стандартное
+                System.Windows.MessageBox.Show(text, "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
             args.Handled = true;
         };
 

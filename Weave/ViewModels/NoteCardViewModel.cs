@@ -56,15 +56,15 @@ public class NoteCardViewModel
     public bool HasNote => Note != null;
 
     public string Source => string.IsNullOrWhiteSpace(BookAuthor) ? BookTitle : $"{BookTitle} — {BookAuthor}";
-    /// Строка под текстом, как на макете: «Книга · Автор · цитата».
+    /// Единая подпись всех карточек: «Книга · Автор · заметка/цитата».
     public string Meta
     {
         get
         {
-            var kind = IsQuote ? "цитата" : HasNote ? "заметка" : "выделение";
-            return string.IsNullOrWhiteSpace(BookAuthor)
-                ? $"{BookTitle} · {kind}"
-                : $"{BookTitle} · {BookAuthor} · {kind}";
+            var source = string.IsNullOrWhiteSpace(BookAuthor)
+                ? BookTitle
+                : $"{BookTitle} · {BookAuthor}";
+            return $"{source} · {(IsQuote ? "цитата" : "заметка")}";
         }
     }
 

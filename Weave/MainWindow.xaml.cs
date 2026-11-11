@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -35,6 +37,7 @@ namespace Weave
         private bool _isEditMode = false;
         private bool _isShelvesExpanded = true;
         private bool _booksViewActive = true;
+        private string _notesTab = "All";   // выбранная вкладка раздела «Заметки и цитаты»: All / Notes / Quotes
 
         private long? _activeShelfId;   // выбранная полка (null = все книги, NoShelfId = «Без полки»)
         private string? _activeGenre;   // выбранный жанр (null = все жанры)
@@ -49,6 +52,12 @@ namespace Weave
             _shelfRepo = new ShelfRepository(App.Db);
             _bookRepo = new BookRepository(App.Db);
             ShelvesList.ItemsSource = _shelfItems;
+            UpdateNotesTabs();
+            // В WindowStyle=None стандартная максимизация может уводить нижние
+            // 56px за рабочую область монитора. Уточняем размеры через Win32.
+            SourceInitialized += MainWindow_SourceInitialized;
+            StateChanged += (_, _) => UpdateWindowStateIcon();
+            UpdateWindowStateIcon();
 
             // Список жанров открывается строго по центру под кнопкой фильтра
             GenrePopup.CustomPopupPlacementCallback = CenterUnderTarget;
@@ -65,7 +74,103 @@ namespace Weave
             NotesScreen.OpenRequested += async (bookId, position) => await OpenBookAsync(bookId, position);
         }
 
+        // Собственная верхняя панель без стандартной иконки. WindowChrome сохраняет
+        // перетаскивание, рамку изменения размеров и системные сочетания клавиш.
+        private const int WM_GETMINMAXINFO = 0x0024;
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativePoint { public int X; public int Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { public int Left; public int Top; public int Right; public int Bottom; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeMinMaxInfo
+        {
+            public NativePoint Reserved;
+            public NativePoint MaxSize;
+            public NativePoint MaxPosition;
+            public NativePoint MinTrackSize;
+            public NativePoint MaxTrackSize;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct NativeMonitorInfo
+        {
+            public int Size;
+            public NativeRect Monitor;
+            public NativeRect Work;
+            public uint Flags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr handle, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetMonitorInfo(IntPtr handle, ref NativeMonitorInfo info);
+
+        private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+        {
+            if (PresentationSource.FromVisual(this) is HwndSource source)
+                source.AddHook(ConstrainMaximizedWindow);
+        }
+
+        // В пикселях монитора (не DIP). Учитывает масштаб Windows и панель задач,
+        // в том числе на втором экране. Восстанавливает стандартную видимую высоту
+        // окна при WindowChrome + WindowStyle=None.
+        private static IntPtr ConstrainMaximizedWindow(IntPtr hwnd, int msg, IntPtr wParam,
+            IntPtr lParam, ref bool handled)
+        {
+            if (msg != WM_GETMINMAXINFO) return IntPtr.Zero;
+            var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if (monitor == IntPtr.Zero) return IntPtr.Zero;
+            var info = new NativeMonitorInfo { Size = Marshal.SizeOf<NativeMonitorInfo>() };
+            if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+            var minMax = Marshal.PtrToStructure<NativeMinMaxInfo>(lParam);
+            minMax.MaxPosition.X = info.Work.Left - info.Monitor.Left;
+            minMax.MaxPosition.Y = info.Work.Top - info.Monitor.Top;
+            minMax.MaxSize.X = info.Work.Right - info.Work.Left;
+            minMax.MaxSize.Y = info.Work.Bottom - info.Work.Top;
+            Marshal.StructureToPtr(minMax, lParam, false);
+            handled = true;
+            return IntPtr.Zero;
+        }
+
+        private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        private void ToggleWindowState_Click(object sender, RoutedEventArgs e) =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+
+        private void UpdateWindowStateIcon() => MaximizeIcon.Data = Geometry.Parse(
+            WindowState == WindowState.Maximized
+                ? "M1,4 H9 V12 H1 Z M4,1 H12 V9"
+                : "M1,1 H12 V12 H1 Z");
+
         private void ExportNotes_Click(object sender, RoutedEventArgs e) => NotesScreen.Export();
+
+        // ============ ВКЛАДКИ «ВСЕ / ЗАМЕТКИ / ЦИТАТЫ» (в верхней панели) ============
+
+        private void NotesTab_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: string name }) return;
+            _notesTab = name;
+            UpdateNotesTabs();
+            NotesScreen.SetFilter(name);
+        }
+
+        private void UpdateNotesTabs()
+        {
+            SetNotesTab(TabAll, _notesTab == "All");
+            SetNotesTab(TabNotes, _notesTab == "Notes");
+            SetNotesTab(TabQuotes, _notesTab == "Quotes");
+        }
+
+        private void SetNotesTab(Button button, bool active) =>
+            button.Style = (Style)FindResource(active ? "DarkPillButton" : "PillButton");
 
         // ============ ОКНО ЧТЕНИЯ ============
 
@@ -141,7 +246,9 @@ namespace Weave
             var books = new List<Book>();
             var search = SearchTextBox.Text;
 
-            TryRun(() =>
+            // При временном сбое базы сохраняем предыдущий список. Ранее books
+            // оставался пустым и интерфейс показывал, будто все книги исчезли.
+            if (!TryRun(() =>
             {
                 // Если выбранного жанра больше нет ни у одной книги, сбрасываем фильтр
                 var genres = _bookRepo.GetGenres();
@@ -154,7 +261,7 @@ namespace Weave
                 bool noShelf = _activeShelfId == NoShelfId;
                 long? shelfFilter = _activeShelfId is > 0 ? _activeShelfId : null;
                 books = _bookRepo.Get(genre: _activeGenre, shelfId: shelfFilter, noShelf: noShelf, search: search);
-            });
+            })) return;
 
             _cards = books.Select(b => new BookCardViewModel(b)).ToList();
             BooksList.ItemsSource = _cards;
@@ -377,9 +484,13 @@ namespace Weave
 
         private void MenuBooks_Click(object sender, MouseButtonEventArgs e)
         {
-            // «Книги» показывает всю библиотеку: выбор полки сбрасывается
+            // «Книги» показывает ВСЮ библиотеку, включая книги после удаления
+            // заметки. Скрытые фильтры (жанр/поиск) не должны оставаться активными.
             _activeShelfId = null;
+            _activeGenre = null;
+            SelectedGenreText.Text = AllGenres;
             SyncShelfSelection();
+            if (!string.IsNullOrEmpty(SearchTextBox.Text)) SearchTextBox.Clear();
             SetBooksView(true);
             RefreshBooks();
         }
@@ -414,6 +525,7 @@ namespace Weave
             NotesScreen.Visibility = showBooks ? Visibility.Collapsed : Visibility.Visible;
             if (!showBooks) NotesScreen.Reload();
             // В разделе заметок верхняя панель другая: вместо жанров, поиска и «Добавить книгу» кнопка «Экспорт в файл»
+            NotesHeader.Visibility = showBooks ? Visibility.Collapsed : Visibility.Visible;
             GenreButton.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
             SearchBorder.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
             AddBookButton.Visibility = showBooks ? Visibility.Visible : Visibility.Collapsed;
@@ -493,7 +605,7 @@ namespace Weave
         private void EditShelf(Shelf shelf)
         {
             var dialog = new InputDialog("Редактирование полки", "Название полки", shelf.Name,
-                                         "Сохранить", deleteText: "Удалить полку") { Owner = this };
+                                         "Сохранить", deleteText: "Удалить полку", emojiShortcuts: true) { Owner = this };
             dialog.ShowDialog();
 
             switch (dialog.Result)
@@ -528,7 +640,7 @@ namespace Weave
 
         private void AddShelf_Click(object sender, MouseButtonEventArgs e)
         {
-            var dialog = new InputDialog("Новая полка", "Название полки", "", "Создать") { Owner = this };
+            var dialog = new InputDialog("Новая полка", "Название полки", "", "Создать", emojiShortcuts: true) { Owner = this };
             if (dialog.ShowDialog() != true) return;
 
             bool added = false;

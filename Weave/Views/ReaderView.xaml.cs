@@ -81,9 +81,8 @@ public partial class ReaderView : UserControl
         _lastPercent = book.ProgressPercent;
         _currentHref = null;
 
-        BookTitleText.Text = book.Title;
-        BookAuthorText.Text = book.Author;
-        BookAuthorText.Visibility = string.IsNullOrWhiteSpace(book.Author) ? Visibility.Collapsed : Visibility.Visible;
+        BookTitleRun.Text = book.Title;
+        BookAuthorRun.Text = string.IsNullOrWhiteSpace(book.Author) ? "" : "   " + book.Author;
         _toc.Clear();
         ResetSearchUi();
         ShowProgress(book.ProgressPercent, null, null);
@@ -110,7 +109,7 @@ public partial class ReaderView : UserControl
         }
 
         _pageReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Web.CoreWebView2.Navigate($"https://{AppHost}/reader.html");
+        Web.CoreWebView2.Navigate($"https://{AppHost}/reader.html?v=reader-layout-20261111-9");
 
         var finished = await Task.WhenAny(_pageReady.Task, Task.Delay(15000));
         if (finished != _pageReady.Task)
@@ -125,7 +124,10 @@ public partial class ReaderView : UserControl
         {
             type = "open",
             url = $"https://{BookHost}/book.epub?id={book.Id}",
+            fileHash = book.FileHash,
             cfi = startCfi ?? book.LastPosition,
+            // Переход из заметок закрепляет CFI как точный якорь на время перепагинации.
+            jumpToNote = !string.IsNullOrWhiteSpace(startCfi),
             highlights = saved.Select(h => new { cfi = h.Position, color = h.Color }).ToList()
         });
         Web.Focus();
@@ -261,6 +263,10 @@ public partial class ReaderView : UserControl
                     FocusSearch();
                     break;
 
+                case "prefs":
+                    OnPrefs(root);
+                    break;
+
                 case "escape":
                     if (SearchList.Visibility == Visibility.Visible) CloseSearch();
                     break;
@@ -315,6 +321,8 @@ public partial class ReaderView : UserControl
         int? page = root.GetProperty("page").ValueKind == JsonValueKind.Number ? root.GetProperty("page").GetInt32() : null;
         int? total = root.GetProperty("total").ValueKind == JsonValueKind.Number ? root.GetProperty("total").GetInt32() : null;
         ShowProgress(_lastPercent, page, total);
+        if (page == null && root.TryGetProperty("chapterPage", out var cp) && cp.ValueKind == JsonValueKind.Number)
+            PageText.Text = $"Стр. {cp.GetInt32()}";
 
         // Текущая глава в оглавлении подсвечивается цветом
         if (tocIndex >= 0 && tocIndex < _toc.Count)
@@ -336,10 +344,45 @@ public partial class ReaderView : UserControl
     {
         var p = Math.Clamp(percent, 0, 100);
         ReadProgress.Value = p;
-        var pct = $"{(int)Math.Round(p)}%";
-        ProgressText.Text = page != null && total != null
-            ? $"стр. {page} из {total}  ·  {pct}"
-            : pct;
+        PercentText.Text = $"{(int)Math.Round(p)}%";
+        PageText.Text = page != null && total != null ? $"{page} из {total}" : "";
+    }
+
+    // ---- размер шрифта и режим страницы (кнопки A- / A+ и значки в нижней панели) ----
+
+    private void FontSmaller_Click(object sender, RoutedEventArgs e)
+    {
+        Post(new { type = "font", delta = -2 });
+        Web.Focus();
+    }
+
+    private void FontBigger_Click(object sender, RoutedEventArgs e)
+    {
+        Post(new { type = "font", delta = 2 });
+        Web.Focus();
+    }
+
+    private void SinglePage_Click(object sender, RoutedEventArgs e) => SetSpread(false);
+
+    private void DoublePage_Click(object sender, RoutedEventArgs e) => SetSpread(true);
+
+    private void SetSpread(bool two)
+    {
+        ShowSpreadButtons(two);
+        Post(new { type = "spread", value = two ? "always" : "none" });
+        Web.Focus();
+    }
+
+    private void ShowSpreadButtons(bool two)
+    {
+        SinglePageButton.IsChecked = !two;
+        DoublePageButton.IsChecked = two;
+    }
+
+    /// Страница чтения сообщает сохранённые настройки (режим страницы), чтобы значки в панели показывали верный режим.
+    private void OnPrefs(JsonElement root)
+    {
+        ShowSpreadButtons(root.GetProperty("spread").GetString() == "always");
     }
 
     // ---- выделения, заметки, цитаты ----
