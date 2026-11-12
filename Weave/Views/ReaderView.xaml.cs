@@ -14,7 +14,7 @@ namespace Weave.Views;
 /// Строка оглавления в боковой панели.
 public record TocEntry(string Label, string Href, int Level)
 {
-    public Thickness Indent => new(14 + Math.Min(Level, 4) * 16, 9, 10, 9);
+    public Thickness Indent => new(30 + Math.Min(Level, 4) * 16, 9, 16, 9);
 }
 
 /// Найденное при поиске место в книге.
@@ -109,7 +109,7 @@ public partial class ReaderView : UserControl
         }
 
         _pageReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Web.CoreWebView2.Navigate($"https://{AppHost}/reader.html?v=reader-layout-20261112-13");
+        Web.CoreWebView2.Navigate($"https://{AppHost}/reader.html?v=weave-layout-20261112-v17");
 
         var finished = await Task.WhenAny(_pageReady.Task, Task.Delay(15000));
         if (finished != _pageReady.Task)

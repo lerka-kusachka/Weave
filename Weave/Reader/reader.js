@@ -150,14 +150,35 @@
 
       // Оформление страницы (тема одна). Размер шрифта задаётся отдельно кнопками A- / A+.
       rendition.themes.default({
-        html: { background: PAGE_BG + ' !important' },
+        html: {
+          background: PAGE_BG + ' !important',
+          margin: '0 !important',
+          padding: '0 !important',
+          height: '100% !important',
+          'box-sizing': 'border-box !important'
+        },
         body: {
           color: '#3B2F22 !important',
           'font-family': 'Georgia, "Times New Roman", serif !important',
           'line-height': '1.65 !important',
-          padding: '0 14px !important'
+          margin: '0 !important',
+          padding: '32px 18px 32px 18px !important',
+          'box-sizing': 'border-box !important',
+          'overflow-wrap': 'break-word !important'
         },
-        img: { 'max-width': '100% !important', height: 'auto !important' },
+        p: {
+          margin: '0 0 0.75em 0 !important'
+        },
+        img: {
+          'max-width': '100% !important',
+          'max-height': 'calc(100vh - 220px) !important',
+          width: 'auto !important',
+          height: 'auto !important',
+          display: 'block !important',
+          margin: '0 auto !important',
+          'object-fit': 'contain !important'
+        },
+        svg: { 'max-width': '100% !important', height: 'auto !important' },
         '::selection': { background: '#E3D0AE' }
       });
       rendition.themes.override('font-size', fontSize + 'px', true);

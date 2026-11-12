@@ -89,8 +89,7 @@
                     <ColumnDefinition Width="Auto"/>    <!-- «Библиотека» -->
                     <ColumnDefinition Width="*"/>       <!-- название и автор -->
                     <ColumnDefinition Width="Auto"/>    <!-- поиск по книге -->
-                    <ColumnDefinition Width="Auto"/>    <!-- A- / A+ -->
-                    <ColumnDefinition Width="132"/> <!-- системные кнопки окна, поверх этого пространства -->
+                    <ColumnDefinition Width="132"/> <!-- системные кнопки окна -->
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0" Text="weave" Margin="41,0,0,0" VerticalAlignment="Center"
@@ -116,7 +115,7 @@
                 </TextBlock>
 
                 <!-- Поиск по книге (Ctrl + F) -->
-                <Border Grid.Column="3" Width="300" Height="52" Margin="0,0,24,0"
+                <Border Grid.Column="3" Width="280" Height="52" Margin="0,0,18,0"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         Background="#ECE1D2" CornerRadius="26" Padding="22,0">
                     <Grid>
@@ -136,23 +135,6 @@
                                    VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Grid>
                 </Border>
-
-                <!-- Одинаковые кнопки изменения шрифта, как в Figma. -->
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Width="38" Height="38" Padding="0" Style="{StaticResource DotsButton}"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="Уменьшить шрифт" Click="FontSmaller_Click" Focusable="False">
-                        <TextBlock Text="A−" FontSize="19" FontWeight="Medium" Foreground="#524334"
-                                   VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Button>
-                    <Button Width="38" Height="38" Padding="0" Style="{StaticResource DotsButton}"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="Увеличить шрифт" Click="FontBigger_Click" Focusable="False">
-                        <TextBlock Text="A+" FontSize="19" FontWeight="Medium" Foreground="#524334"
-                                   VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Button>
-                </StackPanel>
             </Grid>
         </Border>
 
@@ -165,7 +147,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="30,28,14,12">
+                <Grid Grid.Row="0" Margin="30,28,16,12">
                     <TextBlock x:Name="SideTitle" Text="Оглавление" FontSize="22" Foreground="#524334"
                                VerticalAlignment="Center"/>
                     <Button x:Name="CloseSearchButton" Content="✕" Visibility="Collapsed" Width="34" Height="34"
@@ -178,7 +160,7 @@
 
                 <!-- Оглавление -->
                 <ListBox Grid.Row="2" x:Name="TocList" Background="Transparent" BorderThickness="0"
-                         Margin="0,0,16,12" ItemContainerStyle="{StaticResource SideItem}"
+                         Margin="0,0,14,12" ItemContainerStyle="{StaticResource SideItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -192,12 +174,12 @@
 
                 <!-- Результаты поиска -->
                 <ListBox Grid.Row="2" x:Name="SearchList" Visibility="Collapsed" Background="Transparent"
-                         BorderThickness="0" Margin="16,0,16,12" ItemContainerStyle="{StaticResource SideItem}"
+                         BorderThickness="0" Margin="0,0,14,12" ItemContainerStyle="{StaticResource SideItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid Background="Transparent" Tag="{Binding Cfi}" MouseLeftButtonUp="SearchHit_Click">
-                                <TextBlock Text="{Binding Excerpt}" Margin="12,9" FontSize="14"
+                                <TextBlock Text="{Binding Excerpt}" Margin="30,9,16,9" FontSize="14"
                                            TextWrapping="Wrap" MaxHeight="76" TextTrimming="CharacterEllipsis"/>
                             </Grid>
                         </DataTemplate>
@@ -219,10 +201,25 @@
                 BorderBrush="#E6DFD5" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+
+                <!-- Перенос A- / A+ вниз, рядом со статусом чтения -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" Margin="28,0,0,0"
+                            VerticalAlignment="Center">
+                    <Button Width="38" Height="38" Padding="0" Style="{StaticResource DotsButton}"
+                            ToolTip="Уменьшить шрифт" Click="FontSmaller_Click" Focusable="False">
+                        <TextBlock Text="A−" FontSize="19" FontWeight="Medium" Foreground="#524334"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Button>
+                    <Button Width="38" Height="38" Padding="0" Margin="6,0,0,0" Style="{StaticResource DotsButton}"
+                            ToolTip="Увеличить шрифт" Click="FontBigger_Click" Focusable="False">
+                        <TextBlock Text="A+" FontSize="19" FontWeight="Medium" Foreground="#524334"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Button>
+                </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
                             VerticalAlignment="Center">

@@ -95,7 +95,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="309"/>                    <!-- логотип (та же ширина, что у боковой панели) -->
                     <ColumnDefinition Width="Auto"/>                   <!-- фильтр жанров -->
-                    <ColumnDefinition Width="2*" MinWidth="220" MaxWidth="324"/>  <!-- поиск: не уже 220 и не шире 324 (с отступом) -->
+                    <ColumnDefinition Width="2*" MinWidth="220" MaxWidth="310"/>  <!-- поиск: ширина 220–310; высота как в режиме чтения -->
                     <ColumnDefinition Width="*"/>                      <!-- свободное место -->
                     <ColumnDefinition Width="Auto"/>                   <!-- «Добавить книгу» -->
                     <ColumnDefinition Width="132"/>                    <!-- кнопки окна: свернуть / развернуть / закрыть -->
@@ -126,7 +126,7 @@
                 </StackPanel>
 
                 <!-- ФИЛЬТР ЖАНРОВ: иконка слева, стрелка справа, одинаковые отступы по краям -->
-                <Button x:Name="GenreButton" Grid.Column="1" Style="{StaticResource PillButton}" Width="220" Padding="24,0"
+                <Button x:Name="GenreButton" Grid.Column="1" Style="{StaticResource PillButton}" Width="200" Height="52" Padding="20,0"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         PreviewMouseLeftButtonDown="GenreButton_PreviewMouseLeftButtonDown"
                         Click="GenreButton_Click">
@@ -136,7 +136,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Path Data="{StaticResource IconSort}" Fill="#524334" Width="28" Height="28"
+                        <Path Data="{StaticResource IconSort}" Fill="#524334" Width="24" Height="24"
                               Stretch="Uniform" VerticalAlignment="Center"/>
                         <TextBlock x:Name="SelectedGenreText" Grid.Column="1" Text="Все жанры"
                                    Margin="12,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -164,16 +164,16 @@
                 </Popup>
 
                 <!-- ПОИСК КНИГ -->
-                <Border x:Name="SearchBorder" Grid.Column="2" Height="60" Margin="24,0,0,0"
+                <Border x:Name="SearchBorder" Grid.Column="2" Height="52" Margin="16,0,0,0"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                        Background="#ECE1D2" CornerRadius="30" Padding="24,0">
+                        Background="#ECE1D2" CornerRadius="26" Padding="22,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Path Data="{StaticResource IconSearch}" Fill="#524334" Width="27" Height="27"
+                        <Path Data="{StaticResource IconSearch}" Fill="#524334" Width="24" Height="24"
                               Stretch="Uniform" VerticalAlignment="Center"/>
 
                         <TextBox Grid.Column="1" x:Name="SearchTextBox" Margin="12,0,0,0"
@@ -190,7 +190,7 @@
                 </Border>
 
                 <!-- ДОБАВИТЬ КНИГУ: ширина по содержимому, слева и справа одинаковые отступы -->
-                <Button x:Name="AddBookButton" Grid.Column="4" Margin="0,0,12,0"
+                <Button x:Name="AddBookButton" Grid.Column="4" Height="52" Padding="22,0" Margin="0,0,12,0"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource DarkPillButton}"
                         Click="AddBook_Click">
                     <StackPanel Orientation="Horizontal">
@@ -201,7 +201,7 @@
                 </Button>
 
                 <!-- ЭКСПОРТ В ФАЙЛ: показывается вместо «Добавить книгу» в разделе «Заметки и цитаты» -->
-                <Button x:Name="ExportButton" Grid.Column="4" Margin="0,0,12,0"
+                <Button x:Name="ExportButton" Grid.Column="4" Height="52" Padding="22,0" Margin="0,0,12,0"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource DarkPillButton}"
                         Visibility="Collapsed" Click="ExportNotes_Click">
                     <StackPanel Orientation="Horizontal">
