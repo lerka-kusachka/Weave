@@ -304,8 +304,13 @@ public partial class ReaderView : UserControl
 
     private void TocItem_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: string href }) return;
-        Post(new { type = "goto-href", href });
+        // Разные подразделы могут вести в один XHTML с разными #якорями.
+        // Сразу выбираем именно нажатую строку, не первую главу этого файла.
+        if (sender is not FrameworkElement { DataContext: TocEntry entry }) return;
+        int index = _toc.IndexOf(entry);
+        if (index < 0) return;
+        TocList.SelectedIndex = index;
+        Post(new { type = "goto-href", href = entry.Href, tocIndex = index });
         Web.Focus(); // чтобы стрелки снова листали страницы
     }
 

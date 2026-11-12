@@ -47,6 +47,27 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Три равных сегмента: фон выбранного пункта занимает всю ширину кнопки. -->
+        <Style x:Key="NotesSegmentButton" TargetType="Button">
+            <Setter Property="Width" Value="108"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Foreground" Value="#524334"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="24">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <!-- Окно больше не «рисуется» на фиксированном холсте 1440x954, а раскладывается по сетке:
@@ -104,14 +125,15 @@
                             VerticalAlignment="Center" Margin="40,0,0,0" Visibility="Collapsed">
                     <TextBlock Text="Заметки и цитаты" FontSize="24" Foreground="#524334" VerticalAlignment="Center"/>
 
-                    <Border Background="#ECE1D2" CornerRadius="26" Padding="5" Margin="36,0,0,0" VerticalAlignment="Center">
+                    <Border Background="#ECE1D2" CornerRadius="28" Padding="4" Margin="36,0,0,0"
+                            VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <Button x:Name="TabAll" Content="Все" Tag="All" Height="42" Padding="24,0"
-                                    Style="{StaticResource DarkPillButton}" Click="NotesTab_Click"/>
-                            <Button x:Name="TabNotes" Content="Заметки" Tag="Notes" Height="42" Padding="24,0"
-                                    Style="{StaticResource PillButton}" Click="NotesTab_Click"/>
-                            <Button x:Name="TabQuotes" Content="Цитаты" Tag="Quotes" Height="42" Padding="24,0"
-                                    Style="{StaticResource PillButton}" Click="NotesTab_Click"/>
+                            <Button x:Name="TabAll" Content="Все" Tag="All"
+                                    Style="{StaticResource NotesSegmentButton}" Click="NotesTab_Click"/>
+                            <Button x:Name="TabNotes" Content="Заметки" Tag="Notes"
+                                    Style="{StaticResource NotesSegmentButton}" Click="NotesTab_Click"/>
+                            <Button x:Name="TabQuotes" Content="Цитаты" Tag="Quotes"
+                                    Style="{StaticResource NotesSegmentButton}" Click="NotesTab_Click"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

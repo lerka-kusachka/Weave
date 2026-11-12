@@ -53,6 +53,8 @@
     } catch (e) { /* Quota exceeded or storage unavailable: reader still works. */ }
   }
   let flatToc = [];            // оглавление списком: { label, href, base, level }
+  let requestedTocIndex = -1;  // пункт, на который читатель нажал вручную
+  let requestedTocBase = '';
   let searchMarks = [];        // CFI временных отметок поиска
   let pending = null;          // выделение, которое сейчас обрабатывает меню: { cfi, text, contents }
   let color = 'yellow';        // выбранный в меню цвет
@@ -69,7 +71,7 @@
       case 'open':       openBook(m); break;
       case 'next':       next(); break;
       case 'prev':       prev(); break;
-      case 'goto-href':  safeDisplay(m.href); break;
+      case 'goto-href':  safeDisplay(m.href, m.tocIndex); break;
       case 'goto-cfi':   gotoCfi(m.cfi, m.mark); break;
       case 'search':     search(m.query); break;
       case 'clear-search': clearSearchMarks(); break;
@@ -123,6 +125,8 @@
   async function openBook(m) {
     try {
       storedMarks.clear();
+      requestedTocIndex = -1;
+      requestedTocBase = '';
       clearTimeout(resizeTimer);
       clearTimeout(highlightTimer);
       locationsReady = false;
@@ -211,6 +215,8 @@
     try {
       const nav = await book.loaded.navigation;
       flatToc = [];
+      requestedTocIndex = -1;
+      requestedTocBase = '';
       const walk = (items, level) => (items || []).forEach((it) => {
         const href = it.href || '';
         flatToc.push({
@@ -226,6 +232,83 @@
     } catch (err) {
       post({ type: 'toc', items: [] });
     }
+  }
+
+  // ===================== АКТИВНЫЙ ПУНКТ ОГЛАВЛЕНИЯ =====================
+  // В EPUB несколько пунктов TOC могут вести в один XHTML (href отличается только #id).
+  // По одному имени файла определить выбранную главу невозможно: берём CFI якорей
+  // из уже показанного документа epub.js. Никаких дополнительных загрузок глав.
+  function decodeHref(value) {
+    try { return decodeURIComponent(value || ''); }
+    catch (e) { return value || ''; }
+  }
+
+  function normalizedBase(value) {
+    return decodeHref(String(value || '').split('#')[0]).replace(/\\/g, '/').replace(/^\.\//, '');
+  }
+
+  function sameSection(a, b) {
+    a = normalizedBase(a); b = normalizedBase(b);
+    return !!a && !!b && (a === b || a.endsWith('/' + b) || b.endsWith('/' + a));
+  }
+
+  function tocAnchorId(href) {
+    const n = String(href || '').indexOf('#');
+    return n >= 0 ? decodeHref(String(href).slice(n + 1)) : '';
+  }
+
+  function tocIndexForLocation(loc) {
+    const start = loc.start.cfi;
+    const end = loc.end && loc.end.cfi;
+    const base = loc.start.href || '';
+    const candidates = [];
+    for (let i = 0; i < flatToc.length; i++) {
+      if (sameSection(flatToc[i].base, base)) candidates.push(i);
+    }
+    if (!candidates.length) return -1;
+    // Во время перехода по клику сохраняем точно выбранный пункт. Позже,
+    // при листании стрелками, этот приоритет сбрасывается.
+    if (requestedTocIndex >= 0 && candidates.includes(requestedTocIndex) &&
+        sameSection(requestedTocBase, base)) return requestedTocIndex;
+
+    // Объект Contents содержит актуальные элементы главы и умеет конвертировать
+    // DOM-узел в EPUB CFI. Его epubcfi.compare учитывает положение в тексте.
+    const contents = rendition && rendition.getContents
+      ? rendition.getContents().find(c => c && c.sectionIndex === loc.start.index)
+      : null;
+    const comparer = contents && contents.epubcfi;
+    if (contents && comparer && start && typeof comparer.compare === 'function') {
+      const doc = contents.document;
+      let best = -1, bestCfi = null;
+      let requestedWithinPage = false;
+      for (const i of candidates) {
+        const id = tocAnchorId(flatToc[i].href);
+        let element = id ? doc.getElementById(id) : doc.body;
+        if (!element && id) element = doc.getElementsByName(id)[0] || null;
+        if (!element) continue;
+        try {
+          const anchorCfi = contents.cfiFromNode(element);
+          // При переходе по TOC заголовок может быть ПОСЕРЕДИНЕ видимой
+          // страницы, тогда start.cfi стоит перед ним. Не сбрасываем выделение.
+          if (i === requestedTocIndex && end &&
+              comparer.compare(anchorCfi, start) >= 0 &&
+              comparer.compare(anchorCfi, end) <= 0) requestedWithinPage = true;
+          if (comparer.compare(anchorCfi, start) <= 0 &&
+              (bestCfi === null || comparer.compare(anchorCfi, bestCfi) >= 0)) {
+            bestCfi = anchorCfi;
+            best = i;
+          }
+        } catch (e) { /* отдельный нестандартный якорь не ломает TOC */ }
+      }
+      if (requestedWithinPage) return requestedTocIndex;
+      if (best >= 0) return best;
+    }
+
+    // Для EPUB с нестандартными/отсутствующими якорями хотя бы сохраняем
+    // выбор пользователя, пока он читает соответствующий файл главы.
+    if (requestedTocIndex >= 0 && candidates.includes(requestedTocIndex) &&
+        sameSection(requestedTocBase, base)) return requestedTocIndex;
+    return candidates[0];
   }
 
   // ===================== ПОЗИЦИЯ И ПРОГРЕСС =====================
@@ -254,10 +337,13 @@
       if (isFinite(idx)) { page = idx + 1; total = book.locations.total + 1; }
     }
 
-    // Какая строка оглавления соответствует текущей главе
-    const base = decodeURIComponent((loc.start.href || '').split('#')[0]);
-    let tocIndex = flatToc.findIndex((t) => t.base === base);
-    if (tocIndex < 0) tocIndex = flatToc.findIndex((t) => t.base && (base.endsWith(t.base) || t.base.endsWith(base)));
+    // Учитываем заголовки внутри одного XHTML, а не только имя файла.
+    const base = normalizedBase(loc.start.href || '');
+    const tocIndex = tocIndexForLocation(loc);
+    if (requestedTocIndex >= 0 && !sameSection(requestedTocBase, base)) {
+      requestedTocIndex = -1;
+      requestedTocBase = '';
+    }
 
     $('prev').disabled = !!loc.atStart;
     $('next').disabled = !!loc.atEnd;
@@ -365,8 +451,8 @@
   }
 
   // ===================== ЛИСТАНИЕ =====================
-  function next() { explicitAnchor = null; clearTimeout(anchorRestoreTimer); if (rendition) rendition.next(); }
-  function prev() { explicitAnchor = null; clearTimeout(anchorRestoreTimer); if (rendition) rendition.prev(); }
+  function next() { explicitAnchor = null; requestedTocIndex = -1; requestedTocBase = ''; clearTimeout(anchorRestoreTimer); if (rendition) rendition.next(); }
+  function prev() { explicitAnchor = null; requestedTocIndex = -1; requestedTocBase = ''; clearTimeout(anchorRestoreTimer); if (rendition) rendition.prev(); }
 
   $('next').addEventListener('click', next);
   $('prev').addEventListener('click', prev);
@@ -582,6 +668,8 @@
 
   async function gotoCfi(cfi, mark) {
     if (!rendition || !cfi) return;
+    requestedTocIndex = -1;
+    requestedTocBase = '';
     explicitAnchor = startOfCfi(cfi);
     await showAtCfi(cfi).catch(() => toast('Не удалось перейти к этому месту'));
     if (mark) {
@@ -595,10 +683,19 @@
     }
   }
 
-  async function safeDisplay(target) {
+  async function safeDisplay(target, tocIndex) {
+    if (!rendition) return;
     explicitAnchor = null;
     clearTimeout(anchorRestoreTimer);
-    try { await rendition.display(target); } catch (e) { toast('Не удалось перейти к этому месту'); }
+    if (Number.isInteger(tocIndex) && tocIndex >= 0 && tocIndex < flatToc.length) {
+      requestedTocIndex = tocIndex;
+      requestedTocBase = flatToc[tocIndex].base;
+    } else {
+      requestedTocIndex = -1;
+      requestedTocBase = '';
+    }
+    try { await rendition.display(target); }
+    catch (e) { toast('Не удалось перейти к этому месту'); }
   }
 
   // ===================== МЕЛОЧИ =====================

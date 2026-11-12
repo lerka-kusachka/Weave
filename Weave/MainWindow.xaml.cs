@@ -34,7 +34,6 @@ namespace Weave
 
         private List<BookCardViewModel> _cards = new();
 
-        private bool _isEditMode = false;
         private bool _isShelvesExpanded = true;
         private bool _booksViewActive = true;
         private string _notesTab = "All";   // выбранная вкладка раздела «Заметки и цитаты»: All / Notes / Quotes
@@ -169,8 +168,13 @@ namespace Weave
             SetNotesTab(TabQuotes, _notesTab == "Quotes");
         }
 
-        private void SetNotesTab(Button button, bool active) =>
-            button.Style = (Style)FindResource(active ? "DarkPillButton" : "PillButton");
+        private void SetNotesTab(Button button, bool active)
+        {
+            // Одинаковая ширина кнопок, заливка всего сегмента, без маленького овала.
+            button.Background = active ? new SolidColorBrush(Brown) : Brushes.Transparent;
+            button.Foreground = active ? new SolidColorBrush(Cream) : new SolidColorBrush(Brown);
+            button.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+        }
 
         // ============ ОКНО ЧТЕНИЯ ============
 
@@ -587,55 +591,11 @@ namespace Weave
             var shelf = _shelfItems.FirstOrDefault(s => s.Id == shelfId);
             if (shelf == null) return;
 
-            if (_isEditMode)
-            {
-                // «Без полки» служебная, её нельзя переименовать или удалить
-                if (shelfId != NoShelfId) EditShelf(shelf);
-                else SyncShelfSelection();
-                return;
-            }
-
             // Обычный режим: клик по полке показывает только её книги, повторный клик снимает фильтр
             _activeShelfId = _activeShelfId == shelfId ? null : shelfId;
             SyncShelfSelection();
             SetBooksView(true);
             RefreshBooks();
-        }
-
-        private void EditShelf(Shelf shelf)
-        {
-            var dialog = new InputDialog("Редактирование полки", "Название полки", shelf.Name,
-                                         "Сохранить", deleteText: "Удалить полку", emojiShortcuts: true) { Owner = this };
-            dialog.ShowDialog();
-
-            switch (dialog.Result)
-            {
-                case InputDialogResult.Ok:
-                    if (dialog.Value != shelf.Name)
-                    {
-                        bool renamed = false;
-                        if (TryRun(() => renamed = _shelfRepo.Rename(shelf.Id, dialog.Value)))
-                        {
-                            if (renamed) LoadShelves();
-                            else MessageBox.Show(this, "Полка с таким названием уже существует!", "Weave",
-                                                 MessageBoxButton.OK, MessageBoxImage.Information);
-                        }
-                    }
-                    break;
-
-                case InputDialogResult.Delete:
-                    var answer = MessageBox.Show(this,
-                        $"Удалить полку «{shelf.Name}»?\n\nКниги с этой полки не удаляются, они перейдут в «Без полки».",
-                        "Удаление полки", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                    if (answer == MessageBoxResult.Yes && TryRun(() => _shelfRepo.Delete(shelf.Id)))
-                    {
-                        LoadShelves();
-                        RefreshBooks(); // книги удалённой полки теперь «Без полки»
-                    }
-                    break;
-            }
-
-            SyncShelfSelection(); // вернуть подсветку на ту полку, которая выбрана как фильтр
         }
 
         private void AddShelf_Click(object sender, MouseButtonEventArgs e)
@@ -652,25 +612,47 @@ namespace Weave
             }
         }
 
-        // ============ РЕЖИМ РЕДАКТИРОВАНИЯ ============
+        // ============ УПРАВЛЕНИЕ ПОЛКАМИ ============
 
         private void MenuEdit_Click(object sender, MouseButtonEventArgs e)
         {
-            _isEditMode = !_isEditMode;
+            // Вместо красного режима редактирования открываем отдельное окно.
+            // Обычный клик по полке всегда остаётся фильтром библиотеки.
+            var editor = new ShelfEditorDialog(RealShelves.ToList(), _activeShelfId) { Owner = this };
+            if (editor.ShowDialog() != true || editor.SelectedShelf is not Shelf shelf)
+                return;
 
-            if (_isEditMode)
+            if (editor.Action == ShelfEditorAction.Rename)
             {
-                TextEdit.Foreground = Brushes.DarkRed;
-                TextEdit.FontWeight = FontWeights.Bold;
-                IconEdit.Fill = Brushes.DarkRed;
+                if (editor.NewName == shelf.Name) return;
+                bool renamed = false;
+                if (TryRun(() => renamed = _shelfRepo.Rename(shelf.Id, editor.NewName)))
+                {
+                    if (renamed)
+                    {
+                        LoadShelves();
+                        RefreshBooks();
+                    }
+                    else
+                    {
+                        MessageBox.Show(this, "Полка с таким названием уже существует!",
+                                        "Редактирование полки", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
             }
-            else
+            else if (editor.Action == ShelfEditorAction.Delete)
             {
-                var normalColor = new SolidColorBrush(Brown);
-                TextEdit.Foreground = normalColor;
-                TextEdit.FontWeight = FontWeights.Normal;
-                IconEdit.Fill = normalColor;
+                var answer = MessageBox.Show(this,
+                    $"Удалить полку «{shelf.Name}»?\n\nКниги останутся в библиотеке и перейдут в «Без полки».",
+                    "Удаление полки", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (answer == MessageBoxResult.Yes && TryRun(() => _shelfRepo.Delete(shelf.Id)))
+                {
+                    LoadShelves();
+                    RefreshBooks();
+                }
             }
+
+            SyncShelfSelection();
         }
     }
 }

@@ -12,12 +12,12 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="Margin" Value="0,0,13,3"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="20" Background="Transparent" TextElement.Foreground="#524334">
+                        <Border x:Name="Bd" CornerRadius="0,20,20,0" Background="Transparent" TextElement.Foreground="#524334">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -168,7 +168,7 @@
 
                 <!-- Оглавление -->
                 <ListBox Grid.Row="2" x:Name="TocList" Background="Transparent" BorderThickness="0"
-                         Margin="16,0,16,12" ItemContainerStyle="{StaticResource SideItem}"
+                         Margin="0,0,16,12" ItemContainerStyle="{StaticResource SideItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
