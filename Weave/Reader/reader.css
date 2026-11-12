@@ -13,14 +13,19 @@ html, body { margin: 0; height: 100%; width: 100%; background: var(--bg); color:
 /* Футер теперь создаёт WPF; браузер рисует только страницу книги. */
 body { min-height: 0; }
 
+/* Вертикальные пропорции книжного листа, как в Figma. Ширина зависит
+   и от высоты окна: на широком мониторе лист не превращается в панораму.
+   Внешние 12px сверху и снизу остаются свободными от текста. */
 #stage { position: relative; min-height: 0; min-width: 0;
   height: 100%; width: 100%; display: flex; justify-content: center; align-items: center;
-  padding: 20px 0; overflow: hidden; }
-#viewer { width: min(780px, calc(100% - 160px)); height: 100%; min-height: 0; background: var(--page);
+  padding: 12px 0; overflow: hidden; }
+#viewer { flex: 0 1 auto;
+  width: min(640px, calc(100% - 148px), 88vh);
+  height: 100%; min-height: 0; background: var(--page);
   border: 1px solid var(--line); border-radius: 6px;
   box-shadow: 0 4px 20px rgba(59, 47, 34, .08); overflow: hidden; contain: paint; }
-/* У разворота должно быть достаточно места для двух колонок даже в небольшом окне. */
-body.two #viewer { width: min(1200px, calc(100% - 144px)); }
+/* Две страницы занимают один общий разворот без видимой «третьей» колонки. */
+body.two #viewer { width: min(1060px, calc(100% - 200px), 170vh); }
 
 /* Стрелки листания: тонкие шевроны по бокам, как в макете */
 .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 64px; height: 96px;
@@ -74,8 +79,8 @@ body.two #viewer { width: min(1200px, calc(100% - 144px)); }
 
 /* Уменьшение окна не должно сдвигать полоску или перекрывать навигацию. */
 @media (max-width: 680px) {
-  #viewer { width: calc(100% - 104px); }
-  body.two #viewer { width: calc(100% - 104px); }
+  #viewer { width: min(calc(100% - 104px), 88vh); }
+  body.two #viewer { width: min(calc(100% - 104px), 88vh); }
   #prev { left: 0; }
   #next { right: 0; }
   .nav { width: 48px; }

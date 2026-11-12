@@ -109,7 +109,7 @@ public partial class ReaderView : UserControl
         }
 
         _pageReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Web.CoreWebView2.Navigate($"https://{AppHost}/reader.html?v=reader-layout-20261111-9");
+        Web.CoreWebView2.Navigate($"https://{AppHost}/reader.html?v=reader-layout-20261112-13");
 
         var finished = await Task.WhenAny(_pageReady.Task, Task.Delay(15000));
         if (finished != _pageReady.Task)
