@@ -350,6 +350,8 @@ SELECT last_insert_rowid();";
 
 // ============ ВЫДЕЛЕНИЯ, ЗАМЕТКИ, ЦИТАТЫ ============
 
+public enum HighlightColorChange { Created, Updated, Unchanged }
+
 public class HighlightRepository : IHighlightRepository
 {
     private readonly WeaveDb _db;
@@ -374,6 +376,85 @@ SELECT last_insert_rowid();";
         cmd.Parameters.AddWithValue("$created", WeaveDb.Iso(h.CreatedAt));
         try { h.Id = (long)cmd.ExecuteScalar()!; return true; }
         catch (SqliteException ex) when (WeaveDb.IsDuplicate(ex)) { return false; }
+    }
+
+    // Палитра: обновляем только цвет существующей записи, сохраняя её текст, заметку,
+    // статус цитаты, дату и идентификатор. Для нового выделения создаём запись без заметки.
+    public (HighlightColorChange Kind, bool IsQuote) SaveColor(long bookId, string position, string text, string color)
+    {
+        using var conn = _db.Open();
+        using var tx = conn.BeginTransaction();
+        string? oldColor = null;
+        bool exists = false, isQuote = false;
+        using (var find = conn.CreateCommand())
+        {
+            find.Transaction = tx;
+            find.CommandText = "SELECT color, is_quote FROM highlights WHERE book_id=$book AND position=$pos LIMIT 1";
+            find.Parameters.AddWithValue("$book", bookId);
+            find.Parameters.AddWithValue("$pos", position);
+            using var row = find.ExecuteReader();
+            if (row.Read())
+            {
+                exists = true;
+                oldColor = row.GetString(0);
+                isQuote = row.GetInt32(1) != 0;
+            }
+        }
+
+        if (exists)
+        {
+            if (string.Equals(oldColor, color, StringComparison.Ordinal))
+                return (HighlightColorChange.Unchanged, isQuote);
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE highlights SET color=$color WHERE book_id=$book AND position=$pos";
+            cmd.Parameters.AddWithValue("$color", color);
+            cmd.Parameters.AddWithValue("$book", bookId);
+            cmd.Parameters.AddWithValue("$pos", position);
+            cmd.ExecuteNonQuery();
+            tx.Commit();
+            return (HighlightColorChange.Updated, isQuote);
+        }
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = @"INSERT INTO highlights
+                (book_id, position, text, color, note, is_quote, created_at)
+                VALUES ($book, $pos, $text, $color, NULL, 0, $created)";
+            cmd.Parameters.AddWithValue("$book", bookId);
+            cmd.Parameters.AddWithValue("$pos", position);
+            cmd.Parameters.AddWithValue("$text", text);
+            cmd.Parameters.AddWithValue("$color", color);
+            cmd.Parameters.AddWithValue("$created", WeaveDb.Iso(DateTime.UtcNow));
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return (HighlightColorChange.Created, false);
+    }
+
+    // «Заметка» и «В цитаты»: дополняем ранее подсвеченный фрагмент без дубликата.
+    // Отсутствующий текст заметки не удаляет ранее написанный комментарий.
+    public void SaveDetails(Highlight h)
+    {
+        using var conn = _db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+INSERT INTO highlights (book_id, position, text, color, note, is_quote, created_at)
+VALUES ($book, $pos, $text, $color, $note, $quote, $created)
+ON CONFLICT(book_id, position) DO UPDATE SET
+ color=excluded.color,
+ note=CASE WHEN excluded.note IS NOT NULL AND trim(excluded.note) <> ''
+           THEN excluded.note ELSE highlights.note END,
+ is_quote=MAX(highlights.is_quote, excluded.is_quote)";
+        cmd.Parameters.AddWithValue("$book", h.BookId);
+        cmd.Parameters.AddWithValue("$pos", h.Position);
+        cmd.Parameters.AddWithValue("$text", h.Text);
+        cmd.Parameters.AddWithValue("$color", h.Color);
+        cmd.Parameters.AddWithValue("$note", (object?)h.Note ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$quote", h.IsQuote ? 1 : 0);
+        cmd.Parameters.AddWithValue("$created", WeaveDb.Iso(h.CreatedAt));
+        cmd.ExecuteNonQuery();
     }
 
     /// isQuote: null = все, true = только цитаты, false = только заметки/выделения

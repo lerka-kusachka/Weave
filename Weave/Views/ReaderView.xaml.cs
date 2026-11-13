@@ -259,6 +259,10 @@ public partial class ReaderView : UserControl
                     OnSaveHighlight(root);
                     break;
 
+                case "apply-highlight-color":
+                    OnApplyHighlightColor(root);
+                    break;
+
                 case "focus-search":
                     FocusSearch();
                     break;
@@ -348,9 +352,79 @@ public partial class ReaderView : UserControl
     private void ShowProgress(double percent, int? page, int? total)
     {
         var p = Math.Clamp(percent, 0, 100);
-        ReadProgress.Value = p;
-        PercentText.Text = $"{(int)Math.Round(p)}%";
+        if (!_seekDragging)
+        {
+            ReadProgress.Value = p;
+            PercentText.Text = $"{(int)Math.Round(p)}%";
+        }
         PageText.Text = page != null && total != null ? $"{page} из {total}" : "";
+    }
+
+    // ---- интерактивная шкала прогресса ----
+
+    private bool _seekDragging;
+
+    private double SeekPercent(MouseEventArgs e)
+    {
+        var width = SeekHitArea.ActualWidth;
+        if (width <= 0) return Math.Clamp(_lastPercent, 0, 100);
+        return Math.Clamp(e.GetPosition(SeekHitArea).X / width * 100.0, 0, 100);
+    }
+
+    private void PreviewSeek(double percent)
+    {
+        ReadProgress.Value = percent;
+        PercentText.Text = $"{(int)Math.Round(percent)}%";
+    }
+
+    private void SeekBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_book == null) return;
+        _seekDragging = SeekHitArea.CaptureMouse();
+        PreviewSeek(SeekPercent(e));
+        e.Handled = true;
+    }
+
+    private void SeekBar_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_seekDragging && e.LeftButton == MouseButtonState.Pressed)
+            PreviewSeek(SeekPercent(e));
+    }
+
+    private void SeekBar_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_seekDragging) return;
+        var percent = SeekPercent(e);
+        _seekDragging = false;
+        SeekHitArea.ReleaseMouseCapture();
+        PreviewSeek(percent);
+        Post(new { type = "seek-percent", percent });
+        e.Handled = true;
+    }
+
+    private void SeekBar_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (!_seekDragging) return;
+        _seekDragging = false;
+        PreviewSeek(_lastPercent);
+    }
+
+    private void SeekBar_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (_book == null) return;
+        double? target = e.Key switch
+        {
+            Key.Left or Key.Down => _lastPercent - 5,
+            Key.Right or Key.Up => _lastPercent + 5,
+            Key.Home => 0,
+            Key.End => 100,
+            _ => null
+        };
+        if (target == null) return;
+        var percent = Math.Clamp(target.Value, 0, 100);
+        PreviewSeek(percent);
+        Post(new { type = "seek-percent", percent });
+        e.Handled = true;
     }
 
     // ---- размер шрифта и режим страницы (кнопки A- / A+ и значки в нижней панели) ----
@@ -416,10 +490,10 @@ public partial class ReaderView : UserControl
 
         try
         {
-            if (_highlights.Add(h))
-                Post(new { type = "highlight-saved", cfi, color, isQuote });
-            else
-                Post(new { type = "highlight-duplicate" }); // такое же выделение этой книги уже есть
+            // Цвет мог быть сохранён раньше простым нажатием на палитру.
+            // Дополняем ЭТУ ЖЕ запись заметкой или признаком цитаты.
+            _highlights.SaveDetails(h);
+            Post(new { type = "highlight-saved", cfi, color, isQuote });
         }
         catch (Exception ex) when (ex is SqliteException or IOException)
         {
@@ -427,6 +501,33 @@ public partial class ReaderView : UserControl
             MessageBox.Show(Window.GetWindow(this),
                 "Не удалось сохранить выделение в базу данных.\n\n" + ex.Message,
                 "Weave", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // Смена цвета выбранного выделения без создания дубликата заметки/цитаты.
+    private void OnApplyHighlightColor(JsonElement root)
+    {
+        if (_book == null) return;
+        var cfi = root.GetProperty("cfi").GetString() ?? "";
+        var text = (root.GetProperty("text").GetString() ?? "").Trim();
+        var color = root.GetProperty("color").GetString() ?? "yellow";
+        var requestId = root.GetProperty("requestId").GetInt32();
+        if (cfi.Length == 0 || text.Length == 0 ||
+            color is not ("yellow" or "green" or "blue" or "pink")) return;
+
+        try
+        {
+            var result = _highlights.SaveColor(_book.Id, cfi, text, color);
+            Post(new
+            {
+                type = "highlight-color-result", cfi, color, requestId,
+                status = result.Kind.ToString().ToLowerInvariant(),
+                isQuote = result.IsQuote
+            });
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException)
+        {
+            Post(new { type = "highlight-color-result", cfi, color, requestId, status = "error", isQuote = false });
         }
     }
 

@@ -224,8 +224,19 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
                             VerticalAlignment="Center">
                     <TextBlock x:Name="PageText" Text="—" FontSize="14" Foreground="#524334" VerticalAlignment="Center"/>
-                    <ProgressBar x:Name="ReadProgress" Style="{StaticResource ThinProgress}" Width="150"
-                                 Minimum="0" Maximum="100" Margin="15,0" VerticalAlignment="Center"/>
+                    <!-- Шкала поддерживает щелчок и перетаскивание по проценту книги. -->
+                    <Grid Width="150" Height="24" Margin="15,0" VerticalAlignment="Center">
+                        <ProgressBar x:Name="ReadProgress" Style="{StaticResource ThinProgress}"
+                                     Minimum="0" Maximum="100" IsHitTestVisible="False"
+                                     VerticalAlignment="Center"/>
+                        <Border x:Name="SeekHitArea" Background="Transparent" Cursor="Hand"
+                                Focusable="True" ToolTip="Нажмите или перетащите, чтобы перейти к месту в книге"
+                                MouseLeftButtonDown="SeekBar_MouseLeftButtonDown"
+                                MouseMove="SeekBar_MouseMove"
+                                MouseLeftButtonUp="SeekBar_MouseLeftButtonUp"
+                                LostMouseCapture="SeekBar_LostMouseCapture"
+                                KeyDown="SeekBar_KeyDown"/>
+                    </Grid>
                     <TextBlock x:Name="PercentText" Text="0%" FontSize="14" Foreground="#7A6652" MinWidth="34"
                                VerticalAlignment="Center"/>
                 </StackPanel>

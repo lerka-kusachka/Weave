@@ -59,6 +59,11 @@
   let pending = null;          // выделение, которое сейчас обрабатывает меню: { cfi, text, contents }
   let color = 'yellow';        // выбранный в меню цвет
   let explicitAnchor = null;   // точное начало записи, открытой из заметок/цитат
+  let pendingSeekPercent = null; // переход по шкале, ожидающий полной нумерации EPUB
+  let spreadSwitchId = 0;
+  let spreadTransition = false;
+  let colorRequestId = 0;
+  const colorRequests = new Map();
 
   const $ = (id) => document.getElementById(id);
   const post = (msg) => window.chrome.webview.postMessage(msg);
@@ -77,11 +82,29 @@
       case 'clear-search': clearSearchMarks(); break;
       case 'font':       changeFont(m.delta); break;
       case 'spread':     setSpread(m.value); break;
+      case 'seek-percent': seekToPercent(m.percent); break;
       case 'highlight-saved':
         addMark(m.cfi, m.color);
         closeMenu(true);
         toast(m.isQuote ? 'Сохранено в цитаты' : 'Выделение сохранено');
         break;
+      case 'highlight-color-result': {
+        const req = colorRequests.get(m.requestId);
+        colorRequests.delete(m.requestId);
+        if (m.status === 'error') {
+          // Возврат подсветки при ошибке записи в БД (если цвет уже не выбирали заново).
+          if (req && storedMarks.get(m.cfi) === m.color) {
+            if (req.oldColor) addMark(m.cfi, req.oldColor);
+            else removeMark(m.cfi);
+          }
+          toast('Не удалось изменить цвет выделения');
+        } else if (m.status === 'updated') {
+          toast(m.isQuote ? 'Цвет цитаты изменён' : 'Цвет заметки изменён');
+        } else if (m.status === 'created') {
+          toast('Цвет выделения сохранён');
+        }
+        break;
+      }
       case 'highlight-duplicate':
         closeMenu(true);
         toast('Это выделение уже сохранено');
@@ -130,6 +153,11 @@
       clearTimeout(resizeTimer);
       clearTimeout(highlightTimer);
       locationsReady = false;
+      pendingSeekPercent = null;
+      spreadSwitchId++;
+      spreadTransition = false;
+      colorRequests.clear();
+      storedMarks.clear();
       explicitAnchor = m.jumpToNote && m.cfi ? startOfCfi(m.cfi) : null;
       const resp = await fetch(m.url);
       if (!resp.ok) throw new Error('Не удалось прочитать файл книги.');
@@ -222,8 +250,13 @@
           if (book !== openedBook) return;
           locationsReady = true;
           cacheLocations(locationCacheKey, openedBook);
-          const loc = rendition && rendition.currentLocation();
-          if (loc && loc.start) onRelocated(loc);
+          const queued = pendingSeekPercent;
+          pendingSeekPercent = null;
+          if (queued !== null) seekToPercent(queued);
+          else {
+            const loc = rendition && rendition.currentLocation();
+            if (loc && loc.start) onRelocated(loc);
+          }
         }).catch(() => { /* номер главы остаётся доступен */ });
       }
 
@@ -384,6 +417,27 @@
     });
   }
 
+  // По шкале: преобразуем процент в CFI, а не в номер видимого разворота.
+  async function seekToPercent(value) {
+    if (!book || !rendition) return;
+    const percent = Math.max(0, Math.min(100, Number(value)));
+    if (!Number.isFinite(percent)) return;
+    if (!locationsReady) {
+      pendingSeekPercent = percent;
+      toast('Подготавливаем переход по книге…');
+      return;
+    }
+    try {
+      const cfi = book.locations.cfiFromPercentage(Math.min(percent, 99.999) / 100);
+      if (!cfi) throw new Error('Адрес страницы не определён');
+      explicitAnchor = null;
+      requestedTocIndex = -1;
+      requestedTocBase = '';
+      clearTimeout(anchorRestoreTimer);
+      await rendition.display(cfi);
+    } catch (e) { toast('Не удалось перейти к выбранному месту'); }
+  }
+
   // ===================== РАЗМЕР ШРИФТА И РЕЖИМ СТРАНИЦЫ =====================
   function currentCfi() {
     try {
@@ -415,7 +469,7 @@
   }
   let anchorRestoreTimer = 0;
   function reflow() {
-    if (!rendition) return;
+    if (!rendition || spreadTransition) return;
     const v = $('viewer');
     if (!v || v.clientWidth < 80 || v.clientHeight < 80) return;
     // При смене размеров не берём rendition.currentLocation().start.cfi:
@@ -461,14 +515,45 @@
     toast('Размер шрифта: ' + fontSize);
   }
 
-  function setSpread(mode) {
-    spread = mode === 'always' ? 'always' : 'none';
+  // При смене режима epub.js меняет layout, но оставляет iframe-страницы
+  // старого режима. Из-за этого сбоку иногда видна половина третьего листа.
+  // Полностью пересоздаём текущий разворот (НЕ всю книгу) по сохранённому CFI.
+  async function setSpread(mode) {
+    const wanted = mode === 'always' ? 'always' : 'none';
+    spread = wanted;
     savePref('weave.spread', spread);
-    document.body.classList.toggle('two', spread === 'always');
-    post({ type: 'prefs', spread: spread, fontSize: fontSize });
-    if (!rendition) return;
-    rendition.spread(spread, MIN_SPREAD_WIDTH);
-    scheduleReflow();
+    post({ type: 'prefs', spread, fontSize });
+    if (!rendition) {
+      document.body.classList.toggle('two', wanted === 'always');
+      return;
+    }
+    const id = ++spreadSwitchId;
+    const anchor = explicitAnchor || currentCfi();
+    spreadTransition = true;
+    clearTimeout(resizeTimer);
+    document.body.classList.toggle('two', wanted === 'always');
+    try {
+      // Ждём расчёта новой фактической ширины viewer после переключения CSS.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (id !== spreadSwitchId || !rendition) return;
+      const v = $('viewer');
+      rendition.spread(wanted, MIN_SPREAD_WIDTH);
+      rendition.resize(v.clientWidth, v.clientHeight);
+      // В отличие от одиночного resize, переключение режима требует clear.
+      // epub.js сама делает такой clear при смене направления чтения.
+      if (rendition.manager && typeof rendition.manager.clear === 'function')
+        rendition.manager.clear();
+      if (anchor) await rendition.display(anchor);
+      else await rendition.display();
+      if (id === spreadSwitchId) scheduleMarks();
+    } catch (e) {
+      if (id === spreadSwitchId) toast('Не удалось перестроить разворот');
+    } finally {
+      if (id === spreadSwitchId) {
+        spreadTransition = false;
+        scheduleReflow();
+      }
+    }
   }
 
   // ===================== ЛИСТАНИЕ =====================
@@ -516,8 +601,16 @@
   }
   function addMark(cfi, colorName) {
     if (!cfi) return;
+    if (storedMarks.has(cfi)) {
+      try { rendition.annotations.remove(cfi, 'highlight'); } catch (e) { /* ignore */ }
+    }
     storedMarks.set(cfi, colorName);
     createMark(cfi, colorName);
+  }
+
+  function removeMark(cfi) {
+    storedMarks.delete(cfi);
+    try { if (rendition) rendition.annotations.remove(cfi, 'highlight'); } catch (e) { /* ignore */ }
   }
 
   function onSelected(cfiRange, contents) {
@@ -586,6 +679,14 @@
   document.querySelectorAll('.dot').forEach((d) => d.addEventListener('click', () => {
     color = d.dataset.color;
     document.querySelectorAll('.dot').forEach((x) => x.classList.toggle('on', x === d));
+    if (!pending || !pending.cfi || !pending.text) return;
+    const oldColor = storedMarks.get(pending.cfi) || null;
+    // Изменяем цвет немедленно в тексте; сохранение выполняется в SQLite без дубликата.
+    addMark(pending.cfi, color);
+    const requestId = ++colorRequestId;
+    colorRequests.set(requestId, { oldColor });
+    post({ type: 'apply-highlight-color', requestId,
+      cfi: pending.cfi, text: pending.text, color });
   }));
 
   $('btnNote').addEventListener('click', () => {
